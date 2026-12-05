@@ -1,0 +1,22 @@
+# Roblox Studio & Local Files
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.bak
+*.tmp
+
+# Environment & Secrets
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credentials*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
