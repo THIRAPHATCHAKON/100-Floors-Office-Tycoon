@@ -77,33 +77,62 @@ local function makeTree(parent: Instance, pos: Vector3, scale: number)
 	tree.Name = "Tree"
 	tree.Parent = parent
 
+	-- Root base + textured wood trunk + two angled branches
+	makePart({
+		Name = "RootBase",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.6 * scale, 2.3 * scale, 2.3 * scale),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.8 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(98, 64, 42),
+		Material = Enum.Material.Wood,
+		Parent = tree,
+	})
 	makePart({
 		Name = "Trunk",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(6.5 * scale, 1.5 * scale, 1.5 * scale),
-		CFrame = CFrame.new(pos + Vector3.new(0, 3.2 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Size = Vector3.new(7.2 * scale, 1.5 * scale, 1.5 * scale),
+		CFrame = CFrame.new(pos + Vector3.new(0, 3.6 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(112, 74, 48),
 		Material = Enum.Material.Wood,
 		Parent = tree,
 	})
 	makePart({
-		Name = "Canopy1",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(7.4 * scale, 6.0 * scale, 7.4 * scale),
-		Position = pos + Vector3.new(0, 7.4 * scale, 0),
-		Color = Color3.fromRGB(64, 152, 70),
-		Material = Enum.Material.Grass,
+		Name = "BranchL",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(3.4 * scale, 0.7 * scale, 0.7 * scale),
+		CFrame = CFrame.new(pos + Vector3.new(-1.3 * scale, 6.0 * scale, 0.4 * scale)) * CFrame.Angles(0, math.rad(20), math.rad(50)),
+		Color = Color3.fromRGB(108, 70, 44),
+		Material = Enum.Material.Wood,
 		Parent = tree,
 	})
 	makePart({
-		Name = "Canopy2",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(5.2 * scale, 4.4 * scale, 5.2 * scale),
-		Position = pos + Vector3.new(1.2 * scale, 9.8 * scale, -0.8 * scale),
-		Color = Color3.fromRGB(84, 178, 86),
-		Material = Enum.Material.Grass,
+		Name = "BranchR",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(3.2 * scale, 0.65 * scale, 0.65 * scale),
+		CFrame = CFrame.new(pos + Vector3.new(1.2 * scale, 5.8 * scale, -0.5 * scale)) * CFrame.Angles(0, math.rad(-25), math.rad(-48)),
+		Color = Color3.fromRGB(108, 70, 44),
+		Material = Enum.Material.Wood,
 		Parent = tree,
 	})
+
+	-- Multi-cluster LeafyGrass foliage with varied natural greens
+	local clusters = {
+		{ Offset = Vector3.new(0, 8.2, 0), Size = Vector3.new(8.2, 6.4, 8.2), Color = Color3.fromRGB(60, 148, 66) },
+		{ Offset = Vector3.new(-2.4, 7.6, 1.2), Size = Vector3.new(5.8, 4.8, 5.8), Color = Color3.fromRGB(72, 162, 74) },
+		{ Offset = Vector3.new(2.3, 7.8, -1.3), Size = Vector3.new(5.6, 4.6, 5.6), Color = Color3.fromRGB(54, 138, 62) },
+		{ Offset = Vector3.new(0.4, 10.6, -0.4), Size = Vector3.new(5.6, 4.4, 5.6), Color = Color3.fromRGB(84, 178, 82) },
+	}
+	for idx, c in ipairs(clusters) do
+		makePart({
+			Name = "Canopy" .. tostring(idx),
+			Shape = Enum.PartType.Ball,
+			Size = c.Size * scale,
+			Position = pos + c.Offset * scale,
+			Color = c.Color,
+			Material = Enum.Material.LeafyGrass,
+			Parent = tree,
+		})
+	end
 end
 
 local function makeMountainPeak(parent: Instance, pos: Vector3, radiusX: number, height: number, radiusZ: number, yawDeg: number, _hasSnowCap: boolean)
@@ -308,11 +337,22 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 		end
 	end
 
-	-- Max-width 2048x2048 green valley ground
+	-- Real 3D swaying grass terrain across the valley + safety baseplate underneath
+	local terrain = workspace.Terrain
+	terrain:Clear()
+	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(2048, 4, 2048), Enum.Material.Grass)
+	-- Keep asphalt road & sidewalks clear of grass blades
+	terrain:FillBlock(CFrame.new(0, -1.5, 0), Vector3.new(1040, 3, 46), Enum.Material.Concrete)
+	pcall(function()
+		(terrain :: any).Decoration = true
+		(terrain :: any).GrassLength = 0.65
+		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(82, 156, 70))
+	end)
+
 	local baseplate = workspace:FindFirstChild("Baseplate")
 	if baseplate and baseplate:IsA("BasePart") then
 		baseplate.Size = Vector3.new(2048, 2, 2048)
-		baseplate.Position = Vector3.new(0, -1, 0)
+		baseplate.Position = Vector3.new(0, -3.5, 0)
 		baseplate.Color = Color3.fromRGB(78, 152, 70)
 		baseplate.Material = Enum.Material.Grass
 	end
