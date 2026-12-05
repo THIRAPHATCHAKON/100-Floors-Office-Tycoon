@@ -337,45 +337,33 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 		end
 	end
 
-	-- Light, sparse 3D Grass tufts scattered across the whole LeafyGrass valley
-	-- (zero grass on road, sidewalks, or inside any of the 8 player plots)
+	-- Full-map short 3D Grass across the entire valley, with clean cutouts for Road and all 8 Player Plots
 	local terrain = workspace.Terrain
 	terrain:Clear()
-	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(2048, 4, 2048), Enum.Material.LeafyGrass)
-
-	-- Scatter light, thin 3D grass spots across the entire open map
-	local rng = Random.new(42)
-	for x = -840, 840, 56 do
-		for z = -760, 760, 56 do
-			local px = x + rng:NextNumber(-16, 16)
-			local pz = z + rng:NextNumber(-16, 16)
-			-- Skip road & sidewalk corridor
-			if math.abs(pz) < 30 then
-				continue
-			end
-			-- Skip all 8 player plots + margin
-			local insidePlot = false
-			for i = 1, #PlotService.Plots do
-				local c = PlotService.Plots[i].Center
-				if math.abs(px - c.X) < (PlotService.PLOT_WIDTH / 2 + 8) and math.abs(pz - c.Z) < (PlotService.PLOT_DEPTH / 2 + 8) then
-					insidePlot = true
-					break
-				end
-			end
-			if not insidePlot and rng:NextNumber() < 0.45 then
-				terrain:FillBlock(CFrame.new(px, -2, pz), Vector3.new(rng:NextNumber(10, 18), 4, rng:NextNumber(10, 18)), Enum.Material.Grass)
-			end
-		end
-	end
-
-	-- Keep Central Road & Sidewalks clean Concrete underneath
+	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(2048, 4, 2048), Enum.Material.Grass)
 	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(1056, 4.4, 50), Enum.Material.Concrete)
+
+	for i = 1, #PlotService.Plots do
+		local cfg = PlotService.Plots[i]
+		local gateDir = if cfg.Side == "North" then 1 else -1
+		local gateZ = cfg.Center.Z + gateDir * (PlotService.PLOT_DEPTH / 2)
+		terrain:FillBlock(
+			CFrame.new(cfg.Center.X, -2, cfg.Center.Z),
+			Vector3.new(PlotService.PLOT_WIDTH + 4, 4.4, PlotService.PLOT_DEPTH + 4),
+			Enum.Material.LeafyGrass
+		)
+		terrain:FillBlock(
+			CFrame.new(cfg.Center.X, -2, gateZ + gateDir * 6),
+			Vector3.new(18, 4.4, 20),
+			Enum.Material.Concrete
+		)
+	end
 
 	pcall(function()
 		(terrain :: any).Decoration = true
-		(terrain :: any).GrassLength = 0.22
-		terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(80, 154, 70))
-		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(84, 158, 72))
+		(terrain :: any).GrassLength = 0.2
+		terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(82, 156, 72))
+		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(80, 154, 70))
 	end)
 
 	local baseplate = workspace:FindFirstChild("Baseplate")
