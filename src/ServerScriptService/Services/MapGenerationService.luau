@@ -1,11 +1,13 @@
 --!strict
 --[[
 	MapGenerationService.luau
-	Generates the green suburban tycoon district: central asphalt road, sidewalks,
-	street lamps, benches, low-poly trees/bushes/flowers/rocks, and 8 fenced plots.
+	Generates the green suburban tycoon valley: realistic lighting & shadows,
+	expanded grassy ground, surrounding layered mountains, central asphalt road,
+	sidewalks, street lamps, benches, trees/bushes/flowers/rocks, and 8 fenced plots.
 	Location: ServerScriptService/Services/MapGenerationService
 ]]
 
+local Lighting = game:GetService("Lighting")
 local PlotService = require(script.Parent:WaitForChild("PlotService"))
 
 local MapGenerationService = {}
@@ -21,6 +23,55 @@ local function makePart(props: { [string]: any }): Part
 	return p
 end
 
+local function setupRealisticLighting()
+	Lighting.GlobalShadows = true
+	Lighting.ClockTime = 15.2 -- Warm afternoon sunlight with soft long shadows
+	Lighting.Brightness = 2.4
+	Lighting.Ambient = Color3.fromRGB(72, 84, 98)
+	Lighting.OutdoorAmbient = Color3.fromRGB(118, 134, 152)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 246, 228)
+	Lighting.ExposureCompensation = 0.12
+	Lighting.EnvironmentDiffuseScale = 0.7
+	Lighting.EnvironmentSpecularScale = 0.6
+
+	-- Atmosphere for natural distant mountain haze
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmo.Density = 0.28
+	atmo.Offset = 0.25
+	atmo.Color = Color3.fromRGB(196, 220, 246)
+	atmo.Decay = Color3.fromRGB(142, 174, 212)
+	atmo.Glare = 0.22
+	atmo.Haze = 1.35
+	atmo.Parent = Lighting
+
+	-- Crisp Sky
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.CelestialBodiesShown = true
+	sky.SunAngularSize = 18
+	sky.Parent = Lighting
+
+	-- Subtle Bloom, SunRays & ColorCorrection
+	local bloom = Lighting:FindFirstChild("SuburbanBloom") :: BloomEffect? or Instance.new("BloomEffect")
+	bloom.Name = "SuburbanBloom"
+	bloom.Intensity = 0.22
+	bloom.Size = 20
+	bloom.Threshold = 1.25
+	bloom.Parent = Lighting
+
+	local rays = Lighting:FindFirstChild("SuburbanSunRays") :: SunRaysEffect? or Instance.new("SunRaysEffect")
+	rays.Name = "SuburbanSunRays"
+	rays.Intensity = 0.07
+	rays.Spread = 0.55
+	rays.Parent = Lighting
+
+	local cc = Lighting:FindFirstChild("SuburbanCC") :: ColorCorrectionEffect? or Instance.new("ColorCorrectionEffect")
+	cc.Name = "SuburbanCC"
+	cc.Brightness = 0.02
+	cc.Contrast = 0.08
+	cc.Saturation = 0.1
+	cc.Parent = Lighting
+end
+
 local function makeTree(parent: Instance, pos: Vector3, scale: number)
 	local tree = Instance.new("Model")
 	tree.Name = "Tree"
@@ -28,28 +79,79 @@ local function makeTree(parent: Instance, pos: Vector3, scale: number)
 
 	makePart({
 		Name = "Trunk",
-		Size = Vector3.new(1.6 * scale, 6 * scale, 1.6 * scale),
-		Position = pos + Vector3.new(0, 3 * scale, 0),
-		Color = Color3.fromRGB(116, 78, 52),
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(6.5 * scale, 1.5 * scale, 1.5 * scale),
+		CFrame = CFrame.new(pos + Vector3.new(0, 3.2 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(112, 74, 48),
 		Material = Enum.Material.Wood,
 		Parent = tree,
 	})
 	makePart({
 		Name = "Canopy1",
-		Size = Vector3.new(6.5 * scale, 5 * scale, 6.5 * scale),
-		Position = pos + Vector3.new(0, 7.2 * scale, 0),
-		Color = Color3.fromRGB(72, 168, 78),
-		Material = Enum.Material.SmoothPlastic,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(7.4 * scale, 6.0 * scale, 7.4 * scale),
+		Position = pos + Vector3.new(0, 7.4 * scale, 0),
+		Color = Color3.fromRGB(64, 152, 70),
+		Material = Enum.Material.Grass,
 		Parent = tree,
 	})
 	makePart({
 		Name = "Canopy2",
-		Size = Vector3.new(4.5 * scale, 3.5 * scale, 4.5 * scale),
-		Position = pos + Vector3.new(0, 10.2 * scale, 0),
-		Color = Color3.fromRGB(92, 192, 96),
-		Material = Enum.Material.SmoothPlastic,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(5.2 * scale, 4.4 * scale, 5.2 * scale),
+		Position = pos + Vector3.new(1.2 * scale, 9.8 * scale, -0.8 * scale),
+		Color = Color3.fromRGB(84, 178, 86),
+		Material = Enum.Material.Grass,
 		Parent = tree,
 	})
+end
+
+local function makeMountainPeak(parent: Instance, pos: Vector3, radiusX: number, height: number, radiusZ: number, yawDeg: number, hasSnowCap: boolean)
+	local mtn = Instance.new("Model")
+	mtn.Name = "Mountain"
+	mtn.Parent = parent
+
+	local cf = CFrame.new(pos) * CFrame.Angles(0, math.rad(yawDeg), 0)
+
+	-- Green foothill skirt
+	makePart({
+		Name = "Foothill",
+		Size = Vector3.new(radiusX * 1.45, height * 0.32, radiusZ * 1.45),
+		CFrame = cf * CFrame.new(0, height * 0.14, 0) * CFrame.Angles(math.rad(4), 0, math.rad(-3)),
+		Color = Color3.fromRGB(78, 142, 72),
+		Material = Enum.Material.Grass,
+		Parent = mtn,
+	})
+
+	-- Main rocky mountain body (angled wedge ridge for natural silhouette)
+	local ridge1 = Instance.new("WedgePart")
+	ridge1.Name = "RockSlopeA"
+	ridge1.Anchored = true
+	ridge1.Size = Vector3.new(radiusX, height, radiusZ * 0.6)
+	ridge1.CFrame = cf * CFrame.new(0, height * 0.48, -radiusZ * 0.25)
+	ridge1.Color = Color3.fromRGB(108, 114, 122)
+	ridge1.Material = Enum.Material.Slate
+	ridge1.Parent = mtn
+
+	local ridge2 = Instance.new("WedgePart")
+	ridge2.Name = "RockSlopeB"
+	ridge2.Anchored = true
+	ridge2.Size = Vector3.new(radiusX, height, radiusZ * 0.6)
+	ridge2.CFrame = cf * CFrame.new(0, height * 0.48, radiusZ * 0.25) * CFrame.Angles(0, math.rad(180), 0)
+	ridge2.Color = Color3.fromRGB(98, 104, 114)
+	ridge2.Material = Enum.Material.Slate
+	ridge2.Parent = mtn
+
+	if hasSnowCap then
+		local cap = Instance.new("WedgePart")
+		cap.Name = "SnowCap"
+		cap.Anchored = true
+		cap.Size = Vector3.new(radiusX * 0.42, height * 0.24, radiusZ * 0.3)
+		cap.CFrame = cf * CFrame.new(0, height * 0.88, 0)
+		cap.Color = Color3.fromRGB(238, 244, 252)
+		cap.Material = Enum.Material.Snow
+		cap.Parent = mtn
+	end
 end
 
 local function makeBushAndFlowers(parent: Instance, pos: Vector3, flowerColor: Color3)
@@ -58,8 +160,8 @@ local function makeBushAndFlowers(parent: Instance, pos: Vector3, flowerColor: C
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(3.2, 2.2, 3.2),
 		Position = pos + Vector3.new(0, 1.0, 0),
-		Color = Color3.fromRGB(66, 156, 74),
-		Material = Enum.Material.SmoothPlastic,
+		Color = Color3.fromRGB(62, 148, 68),
+		Material = Enum.Material.Grass,
 		CanCollide = false,
 		Parent = parent,
 	})
@@ -83,7 +185,7 @@ local function makeStreetLamp(parent: Instance, pos: Vector3)
 		Name = "Pole",
 		Size = Vector3.new(0.7, 13, 0.7),
 		Position = pos + Vector3.new(0, 6.5, 0),
-		Color = Color3.fromRGB(52, 58, 70),
+		Color = Color3.fromRGB(48, 54, 66),
 		Material = Enum.Material.Metal,
 		Parent = lamp,
 	})
@@ -107,13 +209,12 @@ local function makeBench(parent: Instance, pos: Vector3, yawDeg: number)
 	local bench = Instance.new("Model")
 	bench.Name = "Bench"
 	bench.Parent = parent
-
 	local cf = CFrame.new(pos) * CFrame.Angles(0, math.rad(yawDeg), 0)
 	local seat = makePart({
 		Name = "Seat",
 		Size = Vector3.new(5, 0.4, 1.8),
 		CFrame = cf * CFrame.new(0, 1.4, 0),
-		Color = Color3.fromRGB(154, 104, 68),
+		Color = Color3.fromRGB(148, 98, 62),
 		Material = Enum.Material.Wood,
 		Parent = bench,
 	})
@@ -121,7 +222,7 @@ local function makeBench(parent: Instance, pos: Vector3, yawDeg: number)
 		Name = "Backrest",
 		Size = Vector3.new(5, 1.2, 0.3),
 		CFrame = cf * CFrame.new(0, 2.2, -0.75),
-		Color = Color3.fromRGB(154, 104, 68),
+		Color = Color3.fromRGB(148, 98, 62),
 		Material = Enum.Material.Wood,
 		Parent = bench,
 	})
@@ -133,77 +234,28 @@ local function buildPlotFenceAndSign(plotsFolder: Folder, cfg: PlotService.PlotC
 	plotModel.Name = "Plot_" .. tostring(cfg.Index)
 	plotModel.Parent = plotsFolder
 
-	local w = PlotService.PLOT_WIDTH
-	local d = PlotService.PLOT_DEPTH
-	local c = cfg.Center
-	local fenceH = 3.2
-	local fenceColor = Color3.fromRGB(245, 245, 248)
-	local gateWidth = 14
+	local w, d, c = PlotService.PLOT_WIDTH, PlotService.PLOT_DEPTH, cfg.Center
+	local fenceH, fenceColor, gateWidth = 3.2, Color3.fromRGB(245, 245, 248), 14
 	local frontSideLen = (w - gateWidth) / 2
-
-	-- Lush plot lawn pad
-	makePart({
-		Name = "LawnPad",
-		Size = Vector3.new(w, 0.4, d),
-		Position = c + Vector3.new(0, 0.2, 0),
-		Color = Color3.fromRGB(108, 194, 96),
-		Material = Enum.Material.Grass,
-		Parent = plotModel,
-	})
-
-	-- Driveway leading from road sidewalk into the gate
 	local gateDir = if cfg.Side == "North" then 1 else -1
-	local gateZ = c.Z + gateDir * (d / 2)
-	local backZ = c.Z - gateDir * (d / 2)
+	local gateZ, backZ = c.Z + gateDir * (d / 2), c.Z - gateDir * (d / 2)
 
-	makePart({
-		Name = "EntrancePath",
-		Size = Vector3.new(10, 0.25, 14),
-		Position = Vector3.new(c.X, 0.35, gateZ - gateDir * 5),
-		Color = Color3.fromRGB(205, 210, 218),
-		Material = Enum.Material.Concrete,
-		Parent = plotModel,
-	})
-
-	-- Back, Left, Right perimeter fences
+	makePart({ Name = "LawnPad", Size = Vector3.new(w, 0.4, d), Position = c + Vector3.new(0, 0.2, 0), Color = Color3.fromRGB(98, 178, 86), Material = Enum.Material.Grass, Parent = plotModel })
+	makePart({ Name = "EntrancePath", Size = Vector3.new(10, 0.25, 14), Position = Vector3.new(c.X, 0.35, gateZ - gateDir * 5), Color = Color3.fromRGB(205, 210, 218), Material = Enum.Material.Concrete, Parent = plotModel })
 	makePart({ Name = "BackFence", Size = Vector3.new(w, fenceH, 0.7), Position = Vector3.new(c.X, fenceH / 2 + 0.2, backZ), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
 	makePart({ Name = "LeftFence", Size = Vector3.new(0.7, fenceH, d), Position = Vector3.new(c.X - w / 2, fenceH / 2 + 0.2, c.Z), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
 	makePart({ Name = "RightFence", Size = Vector3.new(0.7, fenceH, d), Position = Vector3.new(c.X + w / 2, fenceH / 2 + 0.2, c.Z), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
-
-	-- Front fence with wide open entrance gate facing road
 	makePart({ Name = "FrontFenceLeft", Size = Vector3.new(frontSideLen, fenceH, 0.7), Position = Vector3.new(c.X - (gateWidth / 2 + frontSideLen / 2), fenceH / 2 + 0.2, gateZ), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
 	makePart({ Name = "FrontFenceRight", Size = Vector3.new(frontSideLen, fenceH, 0.7), Position = Vector3.new(c.X + (gateWidth / 2 + frontSideLen / 2), fenceH / 2 + 0.2, gateZ), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
 
-	-- Gate pillars
 	for _, s in ipairs({ -1, 1 }) do
-		makePart({
-			Name = "GatePillar",
-			Size = Vector3.new(1.6, 5.2, 1.6),
-			Position = Vector3.new(c.X + s * (gateWidth / 2), 2.6, gateZ),
-			Color = Color3.fromRGB(224, 228, 236),
-			Material = Enum.Material.SmoothPlastic,
-			Parent = plotModel,
-		})
+		makePart({ Name = "GatePillar", Size = Vector3.new(1.6, 5.2, 1.6), Position = Vector3.new(c.X + s * (gateWidth / 2), 2.6, gateZ), Color = Color3.fromRGB(224, 228, 236), Material = Enum.Material.Concrete, Parent = plotModel })
 	end
 
-	-- Visible Plot Owner Sign facing the road
 	local signFace = if cfg.Side == "North" then Enum.NormalId.Back else Enum.NormalId.Front
-	local signPart = makePart({
-		Name = "OwnerSign",
-		Size = Vector3.new(9, 4, 0.6),
-		Position = Vector3.new(c.X + gateWidth / 2 + 6, 3.6, gateZ + gateDir * 0.6),
-		Color = Color3.fromRGB(30, 36, 52),
-		Material = Enum.Material.SmoothPlastic,
-		Parent = plotModel,
-	})
-	makePart({
-		Name = "SignPost",
-		Size = Vector3.new(0.6, 3.5, 0.6),
-		Position = Vector3.new(signPart.Position.X, 1.75, signPart.Position.Z),
-		Color = Color3.fromRGB(70, 76, 90),
-		Material = Enum.Material.Metal,
-		Parent = plotModel,
-	})
+	local signPart = makePart({ Name = "OwnerSign", Size = Vector3.new(9, 4, 0.6), Position = Vector3.new(c.X + gateWidth / 2 + 6, 3.6, gateZ + gateDir * 0.6), Color = Color3.fromRGB(30, 36, 52), Material = Enum.Material.SmoothPlastic, Parent = plotModel })
+	makePart({ Name = "SignPost", Size = Vector3.new(0.6, 3.5, 0.6), Position = Vector3.new(signPart.Position.X, 1.75, signPart.Position.Z), Color = Color3.fromRGB(70, 76, 90), Material = Enum.Material.Metal, Parent = plotModel })
+
 	local sGui = Instance.new("SurfaceGui")
 	sGui.Face = signFace
 	sGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -218,13 +270,39 @@ local function buildPlotFenceAndSign(plotsFolder: Folder, cfg: PlotService.PlotC
 	lbl.TextScaled = true
 	lbl.Parent = sGui
 
-	-- Plot corner landscaping (inside fence, clear of building)
 	makeBushAndFlowers(plotModel, Vector3.new(c.X - w / 2 + 4, 0.4, gateZ - gateDir * 3.5), Color3.fromRGB(255, 118, 152))
 	makeBushAndFlowers(plotModel, Vector3.new(c.X + w / 2 - 4, 0.4, gateZ - gateDir * 3.5), Color3.fromRGB(255, 214, 72))
 end
 
-function MapGenerationService.GenerateMap()
-	-- Clean up legacy Phase 1 map if present
+local function buildMountainRing(mapFolder: Folder)
+	local mtnFolder = Instance.new("Folder")
+	mtnFolder.Name = "Mountains"
+	mtnFolder.Parent = mapFolder
+
+	-- North & South mountain ranges framing the entire valley
+	local northSouthXs = { -320, -230, -145, -55, 45, 135, 225, 315 }
+	for i, x in ipairs(northSouthXs) do
+		local hN = 75 + (i % 3) * 28
+		local hS = 70 + ((i + 1) % 3) * 30
+		makeMountainPeak(mtnFolder, Vector3.new(x, -2, -195 - (i % 2) * 35), 115, hN, 120, (i * 19) % 35 - 17, hN >= 100)
+		makeMountainPeak(mtnFolder, Vector3.new(x, -2, 195 + ((i + 1) % 2) * 35), 115, hS, 120, (i * 23) % 35 - 17, hS >= 100)
+		-- Second taller distant ridge behind so zero void is ever visible
+		makeMountainPeak(mtnFolder, Vector3.new(x + 30, -2, -290), 150, hN + 45, 140, 12, true)
+		makeMountainPeak(mtnFolder, Vector3.new(x - 30, -2, 290), 150, hS + 45, 140, -12, true)
+	end
+
+	-- East & West mountain ranges closing the ends of the valley
+	local eastWestZs = { -160, -80, 0, 80, 160 }
+	for i, z in ipairs(eastWestZs) do
+		local h = 85 + (i % 3) * 25
+		makeMountainPeak(mtnFolder, Vector3.new(-285 - (i % 2) * 30, -2, z), 120, h, 110, 90 + (i * 11) % 20 - 10, h >= 105)
+		makeMountainPeak(mtnFolder, Vector3.new(285 + ((i + 1) % 2) * 30, -2, z), 120, h, 110, -90 + (i * 13) % 20 - 10, h >= 105)
+	end
+end
+
+function MapGenerationService.GenerateMap(forceRebuild: boolean?)
+	setupRealisticLighting()
+
 	local oldMap = workspace:FindFirstChild("Map")
 	if oldMap then
 		oldMap:Destroy()
@@ -232,115 +310,82 @@ function MapGenerationService.GenerateMap()
 
 	local existing = workspace:FindFirstChild("SuburbanMap")
 	if existing then
-		return -- Already generated
+		if forceRebuild then
+			existing:Destroy()
+		else
+			return
+		end
 	end
 
-	-- Hide/recolor default Baseplate into lush green terrain
+	-- Expanded green grassy valley ground (no edge void visible)
 	local baseplate = workspace:FindFirstChild("Baseplate")
 	if baseplate and baseplate:IsA("BasePart") then
-		baseplate.Size = Vector3.new(520, 2, 340)
+		baseplate.Size = Vector3.new(1200, 2, 1000)
 		baseplate.Position = Vector3.new(0, -1, 0)
-		baseplate.Color = Color3.fromRGB(86, 168, 78)
+		baseplate.Color = Color3.fromRGB(78, 152, 70)
 		baseplate.Material = Enum.Material.Grass
 	end
 
 	local mapFolder = Instance.new("Folder")
 	mapFolder.Name = "SuburbanMap"
 
-	-- 1. Central Asphalt Road (wide enough for future vehicles)
+	-- 1. Central Asphalt Road (extended cleanly into the valley)
 	local roadFolder = Instance.new("Folder")
 	roadFolder.Name = "CentralRoad"
 	roadFolder.Parent = mapFolder
 
-	local roadLen = 300
-	makePart({
-		Name = "AsphaltRoad",
-		Size = Vector3.new(roadLen, 0.4, 24),
-		Position = Vector3.new(0, 0.2, 0),
-		Color = Color3.fromRGB(54, 58, 66),
-		Material = Enum.Material.Asphalt,
-		Parent = roadFolder,
-	})
+	local roadLen = 480
+	makePart({ Name = "AsphaltRoad", Size = Vector3.new(roadLen, 0.4, 24), Position = Vector3.new(0, 0.2, 0), Color = Color3.fromRGB(50, 54, 62), Material = Enum.Material.Asphalt, Parent = roadFolder })
 
-	-- Double yellow center lines
 	for _, zOff in ipairs({ -0.6, 0.6 }) do
-		makePart({
-			Name = "CenterLine",
-			Size = Vector3.new(roadLen - 6, 0.08, 0.45),
-			Position = Vector3.new(0, 0.44, zOff),
-			Color = Color3.fromRGB(246, 202, 62),
-			Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-			Parent = roadFolder,
-		})
+		makePart({ Name = "CenterLine", Size = Vector3.new(roadLen - 8, 0.08, 0.45), Position = Vector3.new(0, 0.44, zOff), Color = Color3.fromRGB(246, 202, 62), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = roadFolder })
 	end
 
-	-- Dashed white lane markings
-	for x = -132, 132, 16 do
+	for x = -224, 224, 16 do
 		for _, zOff in ipairs({ -6.5, 6.5 }) do
-			makePart({
-				Name = "LaneDash",
-				Size = Vector3.new(7, 0.08, 0.4),
-				Position = Vector3.new(x, 0.44, zOff),
-				Color = Color3.fromRGB(240, 244, 248),
-				Material = Enum.Material.SmoothPlastic,
-				CanCollide = false,
-				Parent = roadFolder,
-			})
+			makePart({ Name = "LaneDash", Size = Vector3.new(7, 0.08, 0.4), Position = Vector3.new(x, 0.44, zOff), Color = Color3.fromRGB(240, 244, 248), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = roadFolder })
 		end
 	end
 
-	-- Sidewalks on both sides of the road
+	-- Sidewalks & curbs
 	for _, sideZ in ipairs({ -15.5, 15.5 }) do
-		makePart({
-			Name = if sideZ < 0 then "NorthSidewalk" else "SouthSidewalk",
-			Size = Vector3.new(roadLen, 0.65, 7),
-			Position = Vector3.new(0, 0.32, sideZ),
-			Color = Color3.fromRGB(210, 214, 222),
-			Material = Enum.Material.Concrete,
-			Parent = roadFolder,
-		})
+		makePart({ Name = if sideZ < 0 then "NorthSidewalk" else "SouthSidewalk", Size = Vector3.new(roadLen, 0.65, 7), Position = Vector3.new(0, 0.32, sideZ), Color = Color3.fromRGB(206, 210, 218), Material = Enum.Material.Concrete, Parent = roadFolder })
 	end
 
-	-- 2. Street Lamps, Benches & Roadside Trees/Rocks
+	-- 2. Street Lamps, Benches, Trees & Foothill Forest
 	local decoFolder = Instance.new("Folder")
 	decoFolder.Name = "Decorations"
 	decoFolder.Parent = mapFolder
 
-	for x = -128, 128, 64 do
+	for x = -192, 192, 64 do
 		makeStreetLamp(decoFolder, Vector3.new(x, 0.6, -13.2))
 		makeStreetLamp(decoFolder, Vector3.new(x, 0.6, 13.2))
 		makeBench(decoFolder, Vector3.new(x + 12, 0.6, -16.8), 0)
 		makeBench(decoFolder, Vector3.new(x - 12, 0.6, 16.8), 180)
 	end
 
-	-- Trees between plots & around outer suburban perimeter
-	local gapXs = { -134, -64, 0, 64, 134 }
-	for _, gx in ipairs(gapXs) do
-		makeTree(decoFolder, Vector3.new(gx, 0, -34), 1.15)
-		makeTree(decoFolder, Vector3.new(gx, 0, -58), 1.0)
-		makeTree(decoFolder, Vector3.new(gx, 0, 34), 1.15)
-		makeTree(decoFolder, Vector3.new(gx, 0, 58), 1.0)
-		makePart({
-			Name = "Rock",
-			Size = Vector3.new(3.2, 1.8, 2.6),
-			Position = Vector3.new(gx + 2.5, 0.7, -24),
-			Color = Color3.fromRGB(132, 138, 146),
-			Material = Enum.Material.Slate,
-			Parent = decoFolder,
-		})
+	-- Trees between plots & lush forest perimeter toward the mountains
+	for _, gx in ipairs({ -190, -134, -64, 0, 64, 134, 190 }) do
+		makeTree(decoFolder, Vector3.new(gx, 0, -34), 1.2)
+		makeTree(decoFolder, Vector3.new(gx, 0, -64), 1.05)
+		makeTree(decoFolder, Vector3.new(gx + 14, 0, -104), 1.45)
+		makeTree(decoFolder, Vector3.new(gx, 0, 34), 1.2)
+		makeTree(decoFolder, Vector3.new(gx, 0, 64), 1.05)
+		makeTree(decoFolder, Vector3.new(gx - 14, 0, 104), 1.45)
+		makePart({ Name = "Rock", Size = Vector3.new(3.4, 1.9, 2.8), Position = Vector3.new(gx + 2.5, 0.7, -24), Color = Color3.fromRGB(126, 132, 140), Material = Enum.Material.Slate, Parent = decoFolder })
 	end
 
-	-- 3. Generate all 8 Fenced Player Plots
+	-- 3. Surrounding Layered Mountains
+	buildMountainRing(mapFolder)
+
+	-- 4. 8 Fenced Player Plots
 	local plotsFolder = Instance.new("Folder")
 	plotsFolder.Name = "Plots"
 	plotsFolder.Parent = mapFolder
-
 	for i = 1, #PlotService.Plots do
 		buildPlotFenceAndSign(plotsFolder, PlotService.Plots[i])
 	end
 
-	-- Reposition SpawnLocation on the central north sidewalk facing the district
 	local spawnLoc = workspace:FindFirstChildOfClass("SpawnLocation")
 	if spawnLoc then
 		spawnLoc.Position = Vector3.new(0, 1.1, -15.5)
