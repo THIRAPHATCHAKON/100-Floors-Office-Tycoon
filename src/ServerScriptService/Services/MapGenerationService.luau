@@ -259,7 +259,7 @@ local function buildPlotFenceAndSign(plotsFolder: Folder, cfg: PlotService.PlotC
 	local gateZ, backZ = c.Z + gateDir * (d / 2), c.Z - gateDir * (d / 2)
 
 	makePart({ Name = "LawnPad", Size = Vector3.new(w, 0.4, d), Position = c + Vector3.new(0, 0.2, 0), Color = Color3.fromRGB(98, 178, 86), Material = Enum.Material.Grass, Parent = plotModel })
-	makePart({ Name = "EntrancePath", Size = Vector3.new(12, 0.25, 22), Position = Vector3.new(c.X, 0.35, gateZ - gateDir * 3), Color = Color3.fromRGB(205, 210, 218), Material = Enum.Material.Concrete, Parent = plotModel })
+	makePart({ Name = "EntrancePath", Size = Vector3.new(12, 0.5, 24), Position = Vector3.new(c.X, 0.45, gateZ - gateDir * 2), Color = Color3.fromRGB(205, 210, 218), Material = Enum.Material.Concrete, Parent = plotModel })
 	makePart({ Name = "BackFence", Size = Vector3.new(w, fenceH, 0.7), Position = Vector3.new(c.X, fenceH / 2 + 0.2, backZ), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
 	makePart({ Name = "LeftFence", Size = Vector3.new(0.7, fenceH, d), Position = Vector3.new(c.X - w / 2, fenceH / 2 + 0.2, c.Z), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
 	makePart({ Name = "RightFence", Size = Vector3.new(0.7, fenceH, d), Position = Vector3.new(c.X + w / 2, fenceH / 2 + 0.2, c.Z), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
@@ -370,7 +370,8 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 		end
 	end
 
-	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(1056, 4.4, 50), Enum.Material.Concrete)
+	-- Keep Concrete terrain strictly below Y=0 so voxels never poke through the asphalt road
+	terrain:FillBlock(CFrame.new(0, -3, 0), Vector3.new(1056, 3.2, 50), Enum.Material.Concrete)
 
 	pcall(function()
 		(terrain :: any).Decoration = true
@@ -396,21 +397,23 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 	roadFolder.Parent = mapFolder
 
 	local roadLen = 1040
-	makePart({ Name = "AsphaltRoad", Size = Vector3.new(roadLen, 0.4, 28), Position = Vector3.new(0, 0.2, 0), Color = Color3.fromRGB(50, 54, 62), Material = Enum.Material.Asphalt, Parent = roadFolder })
+	makePart({ Name = "AsphaltRoad", Size = Vector3.new(roadLen, 0.8, 28), Position = Vector3.new(0, 0.25, 0), Color = Color3.fromRGB(48, 52, 60), Material = Enum.Material.Asphalt, Parent = roadFolder })
 
 	for _, zOff in ipairs({ -0.65, 0.65 }) do
-		makePart({ Name = "CenterLine", Size = Vector3.new(roadLen - 10, 0.08, 0.5), Position = Vector3.new(0, 0.44, zOff), Color = Color3.fromRGB(246, 202, 62), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = roadFolder })
+		makePart({ Name = "CenterLine", Size = Vector3.new(roadLen - 10, 0.08, 0.5), Position = Vector3.new(0, 0.68, zOff), Color = Color3.fromRGB(246, 202, 62), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = roadFolder })
 	end
 
 	for x = -486, 486, 18 do
 		for _, zOff in ipairs({ -7.5, 7.5 }) do
-			makePart({ Name = "LaneDash", Size = Vector3.new(8, 0.08, 0.45), Position = Vector3.new(x, 0.44, zOff), Color = Color3.fromRGB(240, 244, 248), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = roadFolder })
+			makePart({ Name = "LaneDash", Size = Vector3.new(8, 0.08, 0.45), Position = Vector3.new(x, 0.68, zOff), Color = Color3.fromRGB(240, 244, 248), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = roadFolder })
 		end
 	end
 
-	-- Wide sidewalks on both sides
+	-- Raised sidewalks with crisp curbs on both sides (top at Y = 0.95)
 	for _, sideZ in ipairs({ -18.5, 18.5 }) do
-		makePart({ Name = if sideZ < 0 then "NorthSidewalk" else "SouthSidewalk", Size = Vector3.new(roadLen, 0.65, 9), Position = Vector3.new(0, 0.32, sideZ), Color = Color3.fromRGB(206, 210, 218), Material = Enum.Material.Concrete, Parent = roadFolder })
+		makePart({ Name = if sideZ < 0 then "NorthSidewalk" else "SouthSidewalk", Size = Vector3.new(roadLen, 1.0, 9), Position = Vector3.new(0, 0.45, sideZ), Color = Color3.fromRGB(206, 210, 218), Material = Enum.Material.Concrete, Parent = roadFolder })
+		local curbZ = if sideZ < 0 then -14.1 else 14.1
+		makePart({ Name = if sideZ < 0 then "NorthCurb" else "SouthCurb", Size = Vector3.new(roadLen, 1.08, 0.6), Position = Vector3.new(0, 0.49, curbZ), Color = Color3.fromRGB(178, 184, 194), Material = Enum.Material.Concrete, Parent = roadFolder })
 	end
 
 	-- 2. Street Lamps, Benches, Trees in the huge 112-stud gaps between plots
@@ -450,7 +453,7 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 
 	local spawnLoc = workspace:FindFirstChildOfClass("SpawnLocation")
 	if spawnLoc then
-		spawnLoc.Position = Vector3.new(0, 1.1, -18.5)
+		spawnLoc.Position = Vector3.new(0, 1.25, -18.5)
 		spawnLoc.Size = Vector3.new(6, 0.6, 6)
 		spawnLoc.Color = Color3.fromRGB(64, 156, 255)
 		spawnLoc.Material = Enum.Material.SmoothPlastic
