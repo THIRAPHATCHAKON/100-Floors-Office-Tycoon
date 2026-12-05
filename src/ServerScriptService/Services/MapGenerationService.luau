@@ -194,32 +194,65 @@ local function makeBushAndFlowers(parent: Instance, pos: Vector3, flowerColor: C
 	})
 end
 
-local function makeStreetLamp(parent: Instance, pos: Vector3)
+local function makeStreetLamp(parent: Instance, pos: Vector3, faceRoadSign: number)
 	local lamp = Instance.new("Model")
 	lamp.Name = "StreetLamp"
 	lamp.Parent = parent
 
+	local darkMetal = Color3.fromRGB(44, 50, 62)
+	-- Grounded cast-iron pedestal base (sits flush on sidewalk Y = 0.95)
 	makePart({
-		Name = "Pole",
-		Size = Vector3.new(0.7, 13, 0.7),
-		Position = pos + Vector3.new(0, 6.5, 0),
-		Color = Color3.fromRGB(48, 54, 66),
+		Name = "Base",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.4, 1.5, 1.5),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = darkMetal,
 		Material = Enum.Material.Metal,
 		Parent = lamp,
 	})
+	-- Slim round metal pole
+	makePart({
+		Name = "Pole",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(13.5, 0.55, 0.55),
+		CFrame = CFrame.new(pos + Vector3.new(0, 7.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = darkMetal,
+		Material = Enum.Material.Metal,
+		Parent = lamp,
+	})
+	-- Overhang arm extending toward the road
+	local armZ = faceRoadSign * 2.2
+	makePart({
+		Name = "Arm",
+		Size = Vector3.new(0.4, 0.4, 4.4),
+		Position = pos + Vector3.new(0, 13.7, armZ),
+		Color = darkMetal,
+		Material = Enum.Material.Metal,
+		Parent = lamp,
+	})
+	-- Sleek lamp head housing
+	makePart({
+		Name = "Housing",
+		Size = Vector3.new(1.5, 0.45, 2.4),
+		Position = pos + Vector3.new(0, 13.85, faceRoadSign * 3.8),
+		Color = Color3.fromRGB(56, 62, 74),
+		Material = Enum.Material.Metal,
+		Parent = lamp,
+	})
+	-- Warm recessed glowing lens underneath
 	local bulb = makePart({
 		Name = "Bulb",
-		Size = Vector3.new(1.8, 0.8, 1.8),
-		Position = pos + Vector3.new(0, 13.2, 0),
-		Color = Color3.fromRGB(255, 240, 186),
+		Size = Vector3.new(1.1, 0.2, 1.8),
+		Position = pos + Vector3.new(0, 13.55, faceRoadSign * 3.8),
+		Color = Color3.fromRGB(255, 240, 192),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = lamp,
 	})
 	local light = Instance.new("PointLight")
-	light.Brightness = 1.2
-	light.Range = 28
-	light.Color = Color3.fromRGB(255, 236, 178)
+	light.Brightness = 1.3
+	light.Range = 32
+	light.Color = Color3.fromRGB(255, 236, 182)
 	light.Parent = bulb
 end
 
@@ -228,23 +261,28 @@ local function makeBench(parent: Instance, pos: Vector3, yawDeg: number)
 	bench.Name = "Bench"
 	bench.Parent = parent
 	local cf = CFrame.new(pos) * CFrame.Angles(0, math.rad(yawDeg), 0)
-	local seat = makePart({
-		Name = "Seat",
-		Size = Vector3.new(5, 0.4, 1.8),
-		CFrame = cf * CFrame.new(0, 1.4, 0),
-		Color = Color3.fromRGB(148, 98, 62),
-		Material = Enum.Material.Wood,
-		Parent = bench,
-	})
-	makePart({
-		Name = "Backrest",
-		Size = Vector3.new(5, 1.2, 0.3),
-		CFrame = cf * CFrame.new(0, 2.2, -0.75),
-		Color = Color3.fromRGB(148, 98, 62),
-		Material = Enum.Material.Wood,
-		Parent = bench,
-	})
+	local woodColor = Color3.fromRGB(148, 96, 58)
+	local legColor = Color3.fromRGB(46, 52, 64)
+
+	-- Grounded metal legs & armrests (sit flush on sidewalk Y = 0.95)
+	for _, xOff in ipairs({ -2.1, 2.1 }) do
+		makePart({ Name = "LegFront", Size = Vector3.new(0.28, 1.35, 0.28), CFrame = cf * CFrame.new(xOff, 0.675, 0.65), Color = legColor, Material = Enum.Material.Metal, Parent = bench })
+		makePart({ Name = "LegBack", Size = Vector3.new(0.28, 2.4, 0.28), CFrame = cf * CFrame.new(xOff, 1.2, -0.7), Color = legColor, Material = Enum.Material.Metal, Parent = bench })
+		makePart({ Name = "Armrest", Size = Vector3.new(0.32, 0.18, 1.55), CFrame = cf * CFrame.new(xOff, 1.85, 0), Color = legColor, Material = Enum.Material.Metal, Parent = bench })
+	end
+	-- Wood seat & angled backrest
+	local seat = makePart({ Name = "Seat", Size = Vector3.new(4.8, 0.26, 1.55), CFrame = cf * CFrame.new(0, 1.32, 0.05), Color = woodColor, Material = Enum.Material.Wood, Parent = bench })
+	makePart({ Name = "Backrest", Size = Vector3.new(4.8, 1.0, 0.22), CFrame = cf * CFrame.new(0, 2.05, -0.68) * CFrame.Angles(math.rad(-10), 0, 0), Color = woodColor, Material = Enum.Material.Wood, Parent = bench })
 	bench.PrimaryPart = seat
+end
+
+local function makeRockCluster(parent: Instance, pos: Vector3)
+	local cluster = Instance.new("Model")
+	cluster.Name = "RockCluster"
+	cluster.Parent = parent
+	makePart({ Name = "RockMain", Shape = Enum.PartType.Ball, Size = Vector3.new(4.2, 2.4, 3.6), CFrame = CFrame.new(pos + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, math.rad(25), math.rad(8)), Color = Color3.fromRGB(122, 128, 136), Material = Enum.Material.Slate, Parent = cluster })
+	makePart({ Name = "RockSide", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 1.6, 2.4), CFrame = CFrame.new(pos + Vector3.new(2.1, 0.5, 0.9)) * CFrame.Angles(0, math.rad(-35), math.rad(-10)), Color = Color3.fromRGB(108, 114, 122), Material = Enum.Material.Slate, Parent = cluster })
+	makePart({ Name = "RockSmall", Shape = Enum.PartType.Ball, Size = Vector3.new(1.7, 1.1, 1.5), CFrame = CFrame.new(pos + Vector3.new(-1.8, 0.35, 1.2)), Color = Color3.fromRGB(134, 140, 148), Material = Enum.Material.Slate, Parent = cluster })
 end
 
 local function buildPlotFenceAndSign(plotsFolder: Folder, cfg: PlotService.PlotConfig)
@@ -258,8 +296,10 @@ local function buildPlotFenceAndSign(plotsFolder: Folder, cfg: PlotService.PlotC
 	local gateDir = if cfg.Side == "North" then 1 else -1
 	local gateZ, backZ = c.Z + gateDir * (d / 2), c.Z - gateDir * (d / 2)
 
-	makePart({ Name = "LawnPad", Size = Vector3.new(w, 0.4, d), Position = c + Vector3.new(0, 0.2, 0), Color = Color3.fromRGB(98, 178, 86), Material = Enum.Material.Grass, Parent = plotModel })
-	makePart({ Name = "EntrancePath", Size = Vector3.new(12, 0.5, 24), Position = Vector3.new(c.X, 0.45, gateZ - gateDir * 2), Color = Color3.fromRGB(205, 210, 218), Material = Enum.Material.Concrete, Parent = plotModel })
+	-- Modern grey concrete building lot pad (clean business-district surface instead of green)
+	makePart({ Name = "PlotPad", Size = Vector3.new(w, 0.55, d), Position = c + Vector3.new(0, 0.25, 0), Color = Color3.fromRGB(168, 174, 184), Material = Enum.Material.Concrete, Parent = plotModel })
+	makePart({ Name = "PlotBorder", Size = Vector3.new(w + 1.4, 0.42, d + 1.4), Position = c + Vector3.new(0, 0.18, 0), Color = Color3.fromRGB(130, 136, 148), Material = Enum.Material.Concrete, Parent = plotModel })
+	makePart({ Name = "EntrancePath", Size = Vector3.new(14, 0.55, 24), Position = Vector3.new(c.X, 0.28, gateZ + gateDir * 3), Color = Color3.fromRGB(186, 192, 202), Material = Enum.Material.Concrete, Parent = plotModel })
 	makePart({ Name = "BackFence", Size = Vector3.new(w, fenceH, 0.7), Position = Vector3.new(c.X, fenceH / 2 + 0.2, backZ), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
 	makePart({ Name = "LeftFence", Size = Vector3.new(0.7, fenceH, d), Position = Vector3.new(c.X - w / 2, fenceH / 2 + 0.2, c.Z), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
 	makePart({ Name = "RightFence", Size = Vector3.new(0.7, fenceH, d), Position = Vector3.new(c.X + w / 2, fenceH / 2 + 0.2, c.Z), Color = fenceColor, Material = Enum.Material.Wood, Parent = plotModel })
@@ -422,11 +462,11 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 	decoFolder.Parent = mapFolder
 
 	for x = -450, 450, 90 do
-		makeStreetLamp(decoFolder, Vector3.new(x, 0.6, -15.2))
-		makeStreetLamp(decoFolder, Vector3.new(x, 0.6, 15.2))
+		makeStreetLamp(decoFolder, Vector3.new(x, 0.95, -15.2), 1)
+		makeStreetLamp(decoFolder, Vector3.new(x, 0.95, 15.2), -1)
 		if x % 180 == 0 then
-			makeBench(decoFolder, Vector3.new(x + 14, 0.6, -20.5), 0)
-			makeBench(decoFolder, Vector3.new(x - 14, 0.6, 20.5), 180)
+			makeBench(decoFolder, Vector3.new(x + 14, 0.95, -20.5), 0)
+			makeBench(decoFolder, Vector3.new(x - 14, 0.95, 20.5), 180)
 		end
 	end
 
@@ -437,7 +477,7 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 		makeTree(decoFolder, Vector3.new(gx + 18, 0, 48), 1.35)
 		makeTree(decoFolder, Vector3.new(gx - 18, 0, 68), 1.25)
 		makeTree(decoFolder, Vector3.new(gx, 0, 180), 1.6)
-		makePart({ Name = "Rock", Size = Vector3.new(4.2, 2.2, 3.4), Position = Vector3.new(gx + 4, 0.8, -36), Color = Color3.fromRGB(126, 132, 140), Material = Enum.Material.Slate, Parent = decoFolder })
+		makeRockCluster(decoFolder, Vector3.new(gx + 4, 0, -36))
 	end
 
 	-- 3. Surrounding Layered Mountains
