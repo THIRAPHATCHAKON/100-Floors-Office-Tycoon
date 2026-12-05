@@ -337,31 +337,36 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 		end
 	end
 
-	-- Small random grass tufts scattered organically across the entire LeafyGrass valley
-	-- (zero grass on road, sidewalks, or inside any of the 8 player plots)
+	-- Small, isolated 1-voxel grass tufts scattered cleanly across the LeafyGrass valley
+	-- (never merges into big carpets, zero grass on road, sidewalks, or inside player plots)
 	local terrain = workspace.Terrain
 	terrain:Clear()
 	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(2048, 4, 2048), Enum.Material.LeafyGrass)
 
-	local rng = Random.new(108)
-	for _ = 1, 650 do
-		local px = rng:NextNumber(-920, 920)
-		local pz = rng:NextNumber(-860, 860)
-		-- Keep road & sidewalks clear
-		if math.abs(pz) < 28 then
-			continue
-		end
-		-- Keep all 8 player plots clear
-		local insidePlot = false
-		for i = 1, #PlotService.Plots do
-			local c = PlotService.Plots[i].Center
-			if math.abs(px - c.X) < (PlotService.PLOT_WIDTH / 2 + 6) and math.abs(pz - c.Z) < (PlotService.PLOT_DEPTH / 2 + 6) then
-				insidePlot = true
-				break
+	local rng = Random.new(2026)
+	for gx = -860, 860, 32 do
+		for gz = -780, 780, 32 do
+			if rng:NextNumber() > 0.42 then
+				continue
 			end
-		end
-		if not insidePlot then
-			terrain:FillBall(Vector3.new(px, -1.2, pz), rng:NextNumber(2.8, 4.8), Enum.Material.Grass)
+			-- Snap to 4-stud voxel grid so every tuft stays a tiny isolated 4x4 clump
+			local px = math.floor((gx + rng:NextNumber(-10, 10)) / 4) * 4 + 2
+			local pz = math.floor((gz + rng:NextNumber(-10, 10)) / 4) * 4 + 2
+
+			if math.abs(pz) < 30 then
+				continue
+			end
+			local insidePlot = false
+			for i = 1, #PlotService.Plots do
+				local c = PlotService.Plots[i].Center
+				if math.abs(px - c.X) < (PlotService.PLOT_WIDTH / 2 + 8) and math.abs(pz - c.Z) < (PlotService.PLOT_DEPTH / 2 + 8) then
+					insidePlot = true
+					break
+				end
+			end
+			if not insidePlot then
+				terrain:FillBlock(CFrame.new(px, -2, pz), Vector3.new(4, 4, 4), Enum.Material.Grass)
+			end
 		end
 	end
 
@@ -369,9 +374,9 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 
 	pcall(function()
 		(terrain :: any).Decoration = true
-		(terrain :: any).GrassLength = 0.25
-		terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(80, 154, 70))
-		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(84, 158, 72))
+		(terrain :: any).GrassLength = 0.28
+		terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(76, 148, 68))
+		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(82, 158, 72))
 	end)
 
 	local baseplate = workspace:FindFirstChild("Baseplate")
