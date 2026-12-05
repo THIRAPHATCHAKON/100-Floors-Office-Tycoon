@@ -337,27 +337,36 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 		end
 	end
 
-	-- Clean LeafyGrass base across valley (no stray grass blades on roads/plots),
-	-- with selective 3D Grass patches only in natural green zones between plots & around trees
+	-- Full-map 3D Grass terrain across the entire valley, with clean cutouts for Road, Sidewalks, and all 8 Player Plots
 	local terrain = workspace.Terrain
 	terrain:Clear()
-	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(2048, 4, 2048), Enum.Material.LeafyGrass)
-	terrain:FillBlock(CFrame.new(0, -1.5, 0), Vector3.new(1040, 3, 46), Enum.Material.Concrete)
+	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(2048, 4, 2048), Enum.Material.Grass)
 
-	-- Selective 3D grass patches strictly in green spaces (gaps between plots & outer meadows)
-	local grassPatchXs = { -360, -180, 0, 180, 360 }
-	for _, gx in ipairs(grassPatchXs) do
-		terrain:FillBlock(CFrame.new(gx, -1.5, -56), Vector3.new(44, 3, 40), Enum.Material.Grass)
-		terrain:FillBlock(CFrame.new(gx, -1.5, 56), Vector3.new(44, 3, 40), Enum.Material.Grass)
-		terrain:FillBlock(CFrame.new(gx, -1.5, -180), Vector3.new(75, 3, 60), Enum.Material.Grass)
-		terrain:FillBlock(CFrame.new(gx, -1.5, 180), Vector3.new(75, 3, 60), Enum.Material.Grass)
+	-- Clear 3D grass under Central Road & Sidewalks
+	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(1056, 4.4, 50), Enum.Material.Concrete)
+
+	-- Clear 3D grass under all 8 Player Plots & Entrance Paths
+	for i = 1, #PlotService.Plots do
+		local cfg = PlotService.Plots[i]
+		local gateDir = if cfg.Side == "North" then 1 else -1
+		local gateZ = cfg.Center.Z + gateDir * (PlotService.PLOT_DEPTH / 2)
+		terrain:FillBlock(
+			CFrame.new(cfg.Center.X, -2, cfg.Center.Z),
+			Vector3.new(PlotService.PLOT_WIDTH + 4, 4.4, PlotService.PLOT_DEPTH + 4),
+			Enum.Material.LeafyGrass
+		)
+		terrain:FillBlock(
+			CFrame.new(cfg.Center.X, -2, gateZ + gateDir * 6),
+			Vector3.new(18, 4.4, 20),
+			Enum.Material.Concrete
+		)
 	end
 
 	pcall(function()
 		(terrain :: any).Decoration = true
-		(terrain :: any).GrassLength = 0.4
-		terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(78, 150, 68))
-		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(84, 158, 72))
+		(terrain :: any).GrassLength = 0.5
+		terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(88, 166, 76))
+		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(80, 154, 70))
 	end)
 
 	local baseplate = workspace:FindFirstChild("Baseplate")
