@@ -17,12 +17,16 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local DataManager = require(Services:WaitForChild("DataManager"))
 local CurrencyService = require(Services:WaitForChild("CurrencyService"))
 local RollingService = require(Services:WaitForChild("RollingService"))
+local BuildingService = require(Services:WaitForChild("BuildingService"))
 
 local SyncPlayerData = Remotes:WaitForChild("SyncPlayerData") :: RemoteEvent
 local RequestDataSync = Remotes:WaitForChild("RequestDataSync") :: RemoteEvent
 local NotifyPlayer = Remotes:WaitForChild("NotifyPlayer") :: RemoteEvent
 local RequestRoll = Remotes:WaitForChild("RequestRoll") :: RemoteEvent
 local ToggleEquipEmployee = Remotes:WaitForChild("ToggleEquipEmployee") :: RemoteEvent
+local RequestBuyFloor = Remotes:WaitForChild("RequestBuyFloor") :: RemoteEvent
+local RequestAssignEmployee = Remotes:WaitForChild("RequestAssignEmployee") :: RemoteEvent
+local RequestRemoveEmployee = Remotes:WaitForChild("RequestRemoveEmployee") :: RemoteEvent
 
 local function onPlayerAdded(player: Player)
 	local profile = DataManager.LoadProfile(player)
@@ -54,10 +58,12 @@ local function onPlayerAdded(player: Player)
 
 	CurrencyService.SetupLeaderstats(player)
 	RollingService.RecalculateIncome(player)
+	BuildingService.AssignPlot(player)
 	SyncPlayerData:FireClient(player, profile)
 end
 
 local function onPlayerRemoving(player: Player)
+	BuildingService.ReleasePlot(player)
 	RollingService.CleanupPlayer(player)
 	DataManager.ReleaseProfile(player)
 end
@@ -75,6 +81,18 @@ end)
 
 ToggleEquipEmployee.OnServerEvent:Connect(function(player: Player, employeeUid: any)
 	RollingService.HandleToggleEquip(player, employeeUid)
+end)
+
+RequestBuyFloor.OnServerEvent:Connect(function(player: Player)
+	BuildingService.HandleBuyFloor(player)
+end)
+
+RequestAssignEmployee.OnServerEvent:Connect(function(player: Player, floorIndex: any, employeeUid: any)
+	BuildingService.HandleAssignEmployee(player, floorIndex, employeeUid)
+end)
+
+RequestRemoveEmployee.OnServerEvent:Connect(function(player: Player, floorIndex: any, employeeUid: any)
+	BuildingService.HandleRemoveEmployee(player, floorIndex, employeeUid)
 end)
 
 Players.PlayerAdded:Connect(onPlayerAdded)

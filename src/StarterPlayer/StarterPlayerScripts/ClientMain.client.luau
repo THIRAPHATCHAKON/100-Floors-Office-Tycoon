@@ -17,6 +17,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RarityConfig = require(Shared:WaitForChild("RarityConfig"))
+local FloorConfig = require(Shared:WaitForChild("FloorConfig"))
 
 local SyncPlayerData = Remotes:WaitForChild("SyncPlayerData") :: RemoteEvent
 local RequestDataSync = Remotes:WaitForChild("RequestDataSync") :: RemoteEvent
@@ -26,6 +27,10 @@ local RequestRoll = Remotes:WaitForChild("RequestRoll") :: RemoteEvent
 local RollResult = Remotes:WaitForChild("RollResult") :: RemoteEvent
 local ToggleEquipEmployee = Remotes:WaitForChild("ToggleEquipEmployee") :: RemoteEvent
 local InventoryUpdated = Remotes:WaitForChild("InventoryUpdated") :: RemoteEvent
+local RequestBuyFloor = Remotes:WaitForChild("RequestBuyFloor") :: RemoteEvent
+local RequestAssignEmployee = Remotes:WaitForChild("RequestAssignEmployee") :: RemoteEvent
+local RequestRemoveEmployee = Remotes:WaitForChild("RequestRemoveEmployee") :: RemoteEvent
+local BuildingUpdated = Remotes:WaitForChild("BuildingUpdated") :: RemoteEvent
 
 local hud = playerGui:WaitForChild("RollingSimulatorHUD") :: ScreenGui
 local topBar = hud:WaitForChild("TopBar") :: Frame
@@ -40,6 +45,9 @@ local sideNav = hud:WaitForChild("SideNav") :: Frame
 local currentCash = 0
 local inventoryMap: { [string]: any } = {}
 local equippedIds: { string } = {}
+local floorsMap: { [number]: any } = {}
+local unlockedFloorsCount = 1
+local selectedFloorNum = 1
 local sortMode: "Rarity" | "Income" = "Rarity"
 local autoRollEnabled = false
 local toastToken = 0
@@ -565,10 +573,274 @@ closeInvBtn.Activated:Connect(function()
 	invModal.Visible = false
 end)
 
+-- Building & Floor Modal (Phase 3)
+local bldModal = Instance.new("Frame")
+bldModal.Name = "BuildingModal"
+bldModal.AnchorPoint = Vector2.new(0.5, 0.5)
+bldModal.Position = UDim2.new(0.5, 0, 0.5, 0)
+bldModal.Size = UDim2.new(0.78, 0, 0.74, 0)
+bldModal.BackgroundColor3 = Color3.fromRGB(24, 28, 40)
+bldModal.Visible = false
+bldModal.ZIndex = 15
+bldModal.Parent = hud
+addCorner(bldModal, 18)
+addStroke(bldModal, Color3.fromRGB(46, 186, 132), 2.5)
+
+local bldHeader = Instance.new("Frame")
+bldHeader.Size = UDim2.new(1, 0, 0, 52)
+bldHeader.BackgroundColor3 = Color3.fromRGB(32, 38, 54)
+bldHeader.ZIndex = 16
+bldHeader.Parent = bldModal
+addCorner(bldHeader, 18)
+
+local bldTitle = Instance.new("TextLabel")
+bldTitle.Size = UDim2.new(0.55, 0, 1, 0)
+bldTitle.Position = UDim2.new(0, 16, 0, 0)
+bldTitle.BackgroundTransparency = 1
+bldTitle.Font = Enum.Font.FredokaOne
+bldTitle.Text = "MY BUILDING (1/5 Floors)"
+bldTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+bldTitle.TextSize = 22
+bldTitle.TextXAlignment = Enum.TextXAlignment.Left
+bldTitle.ZIndex = 17
+bldTitle.Parent = bldHeader
+
+local buyFloorBtn = Instance.new("TextButton")
+buyFloorBtn.Size = UDim2.new(0, 190, 0, 36)
+buyFloorBtn.AnchorPoint = Vector2.new(1, 0.5)
+buyFloorBtn.Position = UDim2.new(1, -56, 0.5, 0)
+buyFloorBtn.BackgroundColor3 = Color3.fromRGB(46, 186, 114)
+buyFloorBtn.Font = Enum.Font.FredokaOne
+buyFloorBtn.Text = "BUY FLOOR 2 ($500)"
+buyFloorBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+buyFloorBtn.TextSize = 15
+buyFloorBtn.ZIndex = 17
+buyFloorBtn.Parent = bldHeader
+addCorner(buyFloorBtn, 10)
+
+local closeBldBtn = Instance.new("TextButton")
+closeBldBtn.Size = UDim2.new(0, 34, 0, 34)
+closeBldBtn.AnchorPoint = Vector2.new(1, 0.5)
+closeBldBtn.Position = UDim2.new(1, -12, 0.5, 0)
+closeBldBtn.BackgroundColor3 = Color3.fromRGB(224, 68, 84)
+closeBldBtn.Font = Enum.Font.FredokaOne
+closeBldBtn.Text = "X"
+closeBldBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBldBtn.TextSize = 18
+closeBldBtn.ZIndex = 17
+closeBldBtn.Parent = bldHeader
+addCorner(closeBldBtn, 10)
+
+local floorListScroll = Instance.new("ScrollingFrame")
+floorListScroll.Size = UDim2.new(0.36, -16, 1, -68)
+floorListScroll.Position = UDim2.new(0, 12, 0, 58)
+floorListScroll.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+floorListScroll.ScrollBarThickness = 5
+floorListScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+floorListScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+floorListScroll.ZIndex = 16
+floorListScroll.Parent = bldModal
+addCorner(floorListScroll, 12)
+
+local floorListLayout = Instance.new("UIListLayout")
+floorListLayout.Padding = UDim.new(0, 8)
+floorListLayout.Parent = floorListScroll
+
+local floorDetailScroll = Instance.new("ScrollingFrame")
+floorDetailScroll.Size = UDim2.new(0.64, -18, 1, -68)
+floorDetailScroll.Position = UDim2.new(0.36, 6, 0, 58)
+floorDetailScroll.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+floorDetailScroll.ScrollBarThickness = 5
+floorDetailScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+floorDetailScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+floorDetailScroll.ZIndex = 16
+floorDetailScroll.Parent = bldModal
+addCorner(floorDetailScroll, 12)
+
+local floorDetailLayout = Instance.new("UIListLayout")
+floorDetailLayout.Padding = UDim.new(0, 8)
+floorDetailLayout.Parent = floorDetailScroll
+
+local function isAssignedAnywhere(uid: string): number?
+	for fNum, fData in pairs(floorsMap) do
+		for _, id in ipairs(fData.AssignedEmployeeIds or {}) do
+			if id == uid then
+				return fNum
+			end
+		end
+	end
+	return nil
+end
+
+local function renderBuilding()
+	local maxFloors = FloorConfig.GetMaxFloors()
+	bldTitle.Text = string.format("MY BUILDING (%d/%d Floors)", unlockedFloorsCount, maxFloors)
+
+	local nextFloor = FloorConfig.GetFloor(unlockedFloorsCount + 1)
+	if nextFloor then
+		buyFloorBtn.Text = string.format("BUY F%d: %s", nextFloor.FloorNumber, GameConfig.FormatCash(nextFloor.Price))
+		buyFloorBtn.BackgroundColor3 = Color3.fromRGB(46, 186, 114)
+	else
+		buyFloorBtn.Text = "MAX FLOORS"
+		buyFloorBtn.BackgroundColor3 = Color3.fromRGB(88, 96, 114)
+	end
+
+	for _, c in ipairs(floorListScroll:GetChildren()) do
+		if c:IsA("TextButton") then c:Destroy() end
+	end
+	for _, c in ipairs(floorDetailScroll:GetChildren()) do
+		if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
+	end
+
+	for fNum = 1, maxFloors do
+		local theme = FloorConfig.GetFloor(fNum)
+		if not theme then continue end
+		local unlocked = fNum <= unlockedFloorsCount
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, -10, 0, 48)
+		btn.BackgroundColor3 = if not unlocked
+			then Color3.fromRGB(36, 40, 52)
+			elseif selectedFloorNum == fNum then Color3.fromRGB(46, 142, 112)
+			else Color3.fromRGB(32, 38, 56)
+		btn.Font = Enum.Font.FredokaOne
+		btn.Text = if unlocked
+			then string.format("F%d: %s", fNum, theme.Name)
+			else string.format("LOCKED F%d (%s)", fNum, GameConfig.FormatCash(theme.Price))
+		btn.TextColor3 = if unlocked then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(160, 168, 182)
+		btn.TextScaled = true
+		btn.ZIndex = 17
+		btn.Parent = floorListScroll
+		addCorner(btn, 10)
+		btn.Activated:Connect(function()
+			if unlocked then
+				selectedFloorNum = fNum
+				renderBuilding()
+			else
+				showToast("Unlock Floor " .. tostring(fNum) .. " sequentially first!", "Info")
+			end
+		end)
+	end
+
+	local selTheme = FloorConfig.GetFloor(selectedFloorNum)
+	local selData = floorsMap[selectedFloorNum]
+	if not selTheme or not selData then return end
+	local assignedIds: { string } = selData.AssignedEmployeeIds or {}
+
+	local headerLbl = Instance.new("TextLabel")
+	headerLbl.Size = UDim2.new(1, -12, 0, 32)
+	headerLbl.BackgroundTransparency = 1
+	headerLbl.Font = Enum.Font.FredokaOne
+	headerLbl.Text = string.format("Floor %d: %s (%d/%d Assigned)", selectedFloorNum, selTheme.Name, #assignedIds, selTheme.MaxSlots)
+	headerLbl.TextColor3 = selTheme.AccentColor
+	headerLbl.TextSize = 18
+	headerLbl.TextXAlignment = Enum.TextXAlignment.Left
+	headerLbl.ZIndex = 17
+	headerLbl.Parent = floorDetailScroll
+
+	-- Show assigned employees with Remove button
+	for _, uid in ipairs(assignedIds) do
+		local emp = inventoryMap[uid]
+		if not emp then continue end
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, -12, 0, 44)
+		row.BackgroundColor3 = Color3.fromRGB(34, 52, 46)
+		row.ZIndex = 17
+		row.Parent = floorDetailScroll
+		addCorner(row, 10)
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(0.68, 0, 1, 0)
+		lbl.Position = UDim2.new(0, 10, 0, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBold
+		lbl.Text = string.format("%s (%s • %s)", emp.DisplayName, emp.Rarity, emp.Profession)
+		lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.TextScaled = true
+		lbl.ZIndex = 18
+		lbl.Parent = row
+
+		local remBtn = Instance.new("TextButton")
+		remBtn.Size = UDim2.new(0, 86, 0, 30)
+		remBtn.AnchorPoint = Vector2.new(1, 0.5)
+		remBtn.Position = UDim2.new(1, -8, 0.5, 0)
+		remBtn.BackgroundColor3 = Color3.fromRGB(214, 76, 86)
+		remBtn.Font = Enum.Font.FredokaOne
+		remBtn.Text = "REMOVE"
+		remBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		remBtn.TextSize = 14
+		remBtn.ZIndex = 18
+		remBtn.Parent = row
+		addCorner(remBtn, 8)
+		remBtn.Activated:Connect(function()
+			RequestRemoveEmployee:FireServer(selectedFloorNum, uid)
+		end)
+	end
+
+	-- Show unassigned employees available to assign
+	local availTitle = Instance.new("TextLabel")
+	availTitle.Size = UDim2.new(1, -12, 0, 26)
+	availTitle.BackgroundTransparency = 1
+	availTitle.Font = Enum.Font.GothamBold
+	availTitle.Text = "Available Employees to Assign:"
+	availTitle.TextColor3 = Color3.fromRGB(180, 192, 212)
+	availTitle.TextSize = 14
+	availTitle.TextXAlignment = Enum.TextXAlignment.Left
+	availTitle.ZIndex = 17
+	availTitle.Parent = floorDetailScroll
+
+	for uid, emp in pairs(inventoryMap) do
+		if isAssignedAnywhere(uid) then continue end
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, -12, 0, 44)
+		row.BackgroundColor3 = Color3.fromRGB(32, 38, 54)
+		row.ZIndex = 17
+		row.Parent = floorDetailScroll
+		addCorner(row, 10)
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(0.68, 0, 1, 0)
+		lbl.Position = UDim2.new(0, 10, 0, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBold
+		lbl.Text = string.format("%s (%s • %s)", emp.DisplayName, emp.Rarity, emp.Profession)
+		lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.TextScaled = true
+		lbl.ZIndex = 18
+		lbl.Parent = row
+
+		local addBtn = Instance.new("TextButton")
+		addBtn.Size = UDim2.new(0, 86, 0, 30)
+		addBtn.AnchorPoint = Vector2.new(1, 0.5)
+		addBtn.Position = UDim2.new(1, -8, 0.5, 0)
+		addBtn.BackgroundColor3 = Color3.fromRGB(46, 186, 114)
+		addBtn.Font = Enum.Font.FredokaOne
+		addBtn.Text = "ASSIGN"
+		addBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		addBtn.TextSize = 14
+		addBtn.ZIndex = 18
+		addBtn.Parent = row
+		addCorner(addBtn, 8)
+		addBtn.Activated:Connect(function()
+			RequestAssignEmployee:FireServer(selectedFloorNum, uid)
+		end)
+	end
+end
+
+buyFloorBtn.Activated:Connect(function()
+	RequestBuyFloor:FireServer()
+end)
+
+closeBldBtn.Activated:Connect(function()
+	bldModal.Visible = false
+end)
+
 -- Side Nav bindings
 local employeesBtn = sideNav:FindFirstChild("EmployeesBtn")
 if employeesBtn and employeesBtn:IsA("TextButton") then
 	bindButtonAnimation(employeesBtn, function()
+		bldModal.Visible = false
 		invModal.Visible = not invModal.Visible
 		if invModal.Visible then
 			renderInventory()
@@ -576,8 +848,18 @@ if employeesBtn and employeesBtn:IsA("TextButton") then
 	end)
 end
 
+local buildingBtn = sideNav:FindFirstChild("BuildingBtn")
+if buildingBtn and buildingBtn:IsA("TextButton") then
+	bindButtonAnimation(buildingBtn, function()
+		invModal.Visible = false
+		bldModal.Visible = not bldModal.Visible
+		if bldModal.Visible then
+			renderBuilding()
+		end
+	end)
+end
+
 local navMessages = {
-	BuildingBtn = "Building & Floors unlock in Phase 3!",
 	UpgradesBtn = "Upgrades unlock in Phase 4!",
 	RebirthBtn = "Rebirth System unlocks in Phase 4!",
 	SettingsBtn = "Settings menu ready for Phase 5!",
@@ -597,8 +879,25 @@ SyncPlayerData.OnClientEvent:Connect(function(profile)
 	if typeof(profile) == "table" then
 		inventoryMap = profile.Employees or {}
 		equippedIds = profile.EquippedEmployeeIds or {}
+		floorsMap = profile.Floors or {}
+		local fCount = 0
+		for _ in pairs(floorsMap) do fCount += 1 end
+		unlockedFloorsCount = math.max(1, fCount)
 		if invModal.Visible then
 			renderInventory()
+		end
+		if bldModal.Visible then
+			renderBuilding()
+		end
+	end
+end)
+
+BuildingUpdated.OnClientEvent:Connect(function(payload)
+	if typeof(payload) == "table" then
+		floorsMap = payload.Floors or floorsMap
+		unlockedFloorsCount = payload.UnlockedFloors or unlockedFloorsCount
+		if bldModal.Visible then
+			renderBuilding()
 		end
 	end
 end)
