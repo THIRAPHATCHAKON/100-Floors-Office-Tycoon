@@ -338,10 +338,10 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 	end
 
 	-- Small, isolated 1-voxel grass tufts scattered cleanly across the LeafyGrass valley
-	-- (never merges into big carpets, zero grass on road, sidewalks, or inside player plots)
+	-- Placed at Y = -4.2 (height 4) so Roblox's 4-stud Terrain voxel top sits flush at Y = -0.09 (strictly below the road!)
 	local terrain = workspace.Terrain
 	terrain:Clear()
-	terrain:FillBlock(CFrame.new(0, -2, 0), Vector3.new(2048, 4, 2048), Enum.Material.LeafyGrass)
+	terrain:FillBlock(CFrame.new(0, -4.2, 0), Vector3.new(2048, 4, 2048), Enum.Material.LeafyGrass)
 
 	local rng = Random.new(2026)
 	for gx = -860, 860, 32 do
@@ -365,13 +365,13 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 				end
 			end
 			if not insidePlot then
-				terrain:FillBlock(CFrame.new(px, -2, pz), Vector3.new(4, 4, 4), Enum.Material.Grass)
+				terrain:FillBlock(CFrame.new(px, -4.2, pz), Vector3.new(4, 4, 4), Enum.Material.Grass)
 			end
 		end
 	end
 
-	-- Keep Concrete terrain strictly below Y=0 so voxels never poke through the asphalt road
-	terrain:FillBlock(CFrame.new(0, -3, 0), Vector3.new(1056, 3.2, 50), Enum.Material.Concrete)
+	-- Keep Concrete terrain flush at Y = -0.09 underneath the asphalt road (AsphaltRoad sits cleanly above at Y = 0.65)
+	terrain:FillBlock(CFrame.new(0, -4.2, 0), Vector3.new(1056, 4, 50), Enum.Material.Concrete)
 
 	pcall(function()
 		(terrain :: any).Decoration = true
