@@ -31,6 +31,7 @@ local RequestBuyFloor = Remotes:WaitForChild("RequestBuyFloor") :: RemoteEvent
 local RequestAssignEmployee = Remotes:WaitForChild("RequestAssignEmployee") :: RemoteEvent
 local RequestRemoveEmployee = Remotes:WaitForChild("RequestRemoveEmployee") :: RemoteEvent
 local BuildingUpdated = Remotes:WaitForChild("BuildingUpdated") :: RemoteEvent
+local IncomeTick = Remotes:WaitForChild("IncomeTick") :: RemoteEvent
 
 local hud = playerGui:WaitForChild("RollingSimulatorHUD") :: ScreenGui
 local topBar = hud:WaitForChild("TopBar") :: Frame
@@ -43,6 +44,9 @@ local sideNav = hud:WaitForChild("SideNav") :: Frame
 
 -- State
 local currentCash = 0
+local displayedCash = 0
+local assignedWorkersCount = 0
+local generatingWorkersCount = 0
 local inventoryMap: { [string]: any } = {}
 local equippedIds: { string } = {}
 local floorsMap: { [number]: any } = {}
@@ -514,16 +518,60 @@ local function renderInventory()
 	end
 end
 
+local function spawnFloatingCash(earned: number)
+	if earned <= 0 then
+		return
+	end
+	local floater = Instance.new("TextLabel")
+	floater.AnchorPoint = Vector2.new(0.5, 0)
+	floater.Position = UDim2.new(0.5, -160 + math.random(-24, 24), 0, 56)
+	floater.Size = UDim2.new(0, 120, 0, 26)
+	floater.BackgroundTransparency = 1
+	floater.Font = Enum.Font.FredokaOne
+	floater.Text = "+" .. GameConfig.FormatCash(earned)
+	floater.TextColor3 = Color3.fromRGB(110, 255, 152)
+	floater.TextStrokeTransparency = 0.3
+	floater.TextSize = 20
+	floater.ZIndex = 30
+	floater.Parent = hud
+
+	local tw = TweenService:Create(
+		floater,
+		TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = floater.Position + UDim2.new(0, 0, 0, -34), TextTransparency = 1, TextStrokeTransparency = 1 }
+	)
+	tw:Play()
+	tw.Completed:Once(function()
+		floater:Destroy()
+	end)
+end
+
 local function updateCurrencyUI(data: any)
 	if typeof(data) ~= "table" then
 		return
 	end
 	if data.Cash ~= nil then
 		currentCash = data.Cash
-		cashLabel.Text = GameConfig.FormatCash(data.Cash)
+		-- Smooth cash counter animation
+		local startCash = displayedCash
+		local targetCash = currentCash
+		if math.abs(targetCash - startCash) < 2 then
+			displayedCash = targetCash
+			cashLabel.Text = GameConfig.FormatCash(displayedCash)
+		else
+			task.spawn(function()
+				for step = 1, 6 do
+					displayedCash = startCash + (targetCash - startCash) * (step / 6)
+					cashLabel.Text = GameConfig.FormatCash(displayedCash)
+					task.wait(0.03)
+				end
+				displayedCash = targetCash
+				cashLabel.Text = GameConfig.FormatCash(currentCash)
+			end)
+		end
 	end
 	if data.IncomePerSecond ~= nil then
-		incomeLabel.Text = "+" .. GameConfig.FormatCash(data.IncomePerSecond) .. "/s"
+		incomeLabel.Text = string.format("+%s/s (%d/%d)", GameConfig.FormatCash(data.IncomePerSecond), generatingWorkersCount, assignedWorkersCount)
 	end
 	if data.Level ~= nil or data.Rebirths ~= nil then
 		local lv = data.Level or 1
@@ -898,6 +946,19 @@ BuildingUpdated.OnClientEvent:Connect(function(payload)
 		unlockedFloorsCount = payload.UnlockedFloors or unlockedFloorsCount
 		if bldModal.Visible then
 			renderBuilding()
+		end
+	end
+end)
+
+IncomeTick.OnClientEvent:Connect(function(payload)
+	if typeof(payload) == "table" then
+		assignedWorkersCount = payload.AssignedCount or assignedWorkersCount
+		generatingWorkersCount = payload.GeneratingCount or generatingWorkersCount
+		if payload.IncomePerSecond ~= nil then
+			incomeLabel.Text = string.format("+%s/s (%d/%d)", GameConfig.FormatCash(payload.IncomePerSecond), generatingWorkersCount, assignedWorkersCount)
+		end
+		if typeof(payload.Earned) == "number" and payload.Earned > 0 then
+			spawnFloatingCash(payload.Earned)
 		end
 	end
 end)

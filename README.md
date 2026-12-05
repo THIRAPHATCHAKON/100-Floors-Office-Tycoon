@@ -37,5 +37,10 @@ src/
   - `FloorConfig` (5 themed floors: Basic Office → Restaurant → Hospital → Technology Company → Research Laboratory, sequential pricing `$0` → `$50,000`)
   - `BuildingService` (8 non-overlapping multiplayer personal building plots in `Workspace/PlayerBuildings`, vertical floor expansion, stairwell connectors, visual employee placement with duplicate prevention & slot limits, plot release on leave)
   - Building Overview Modal in `ClientMain` (floor count, next floor price & Buy button, floor selector, Assign/Remove employees)
-- **Phase 4: Progression, Upgrades & Rebirth** (Planned)
+- **Phase 4: AFK Income System & Suburban Map Redesign** (Completed & Verified)
+  - `IncomeService` (server-authoritative 1s AFK income loop calculated strictly from employees assigned to unlocked floors, with upgrade/rebirth multiplier hooks)
+  - `OfflineIncomeService` (server-validated offline earnings with cap & duplicate-claim protection)
+  - `PlotService` (8 symmetrical server-owned plots: Plots 1–4 North, Plots 5–8 South, live owner signs, release on leave)
+  - `MapGenerationService` (green suburban tycoon district: central asphalt road with lane markings, sidewalks, street lamps, benches, low-poly trees/bushes/flowers/rocks, 8 individually fenced plots with entrance gates)
+  - `BuildingService` integrated with `PlotService` CFrames & `IncomeService`, plus floating `+$X` income feedback & smooth cash counter in `ClientMain`
 - **Phase 5: Polish & Optimization** (Planned)

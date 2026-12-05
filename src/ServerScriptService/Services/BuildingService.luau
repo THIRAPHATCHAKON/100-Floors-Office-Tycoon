@@ -1,8 +1,8 @@
 --!strict
 --[[
 	BuildingService.luau
-	Personal building plots, sequential floor purchasing, modular vertical building generation,
-	and visual employee placement.
+	Modular vertical building generation and visual employee placement integrated with
+	PlotService (suburban fenced plots) and IncomeService (AFK income).
 	Location: ServerScriptService/Services/BuildingService
 ]]
 
@@ -16,19 +16,13 @@ local FloorConfig = require(Shared:WaitForChild("FloorConfig"))
 local RarityConfig = require(Shared:WaitForChild("RarityConfig"))
 local DataManager = require(script.Parent:WaitForChild("DataManager"))
 local CurrencyService = require(script.Parent:WaitForChild("CurrencyService"))
+local PlotService = require(script.Parent:WaitForChild("PlotService"))
+local IncomeService = require(script.Parent:WaitForChild("IncomeService"))
 
 local BuildingUpdated = Remotes:WaitForChild("BuildingUpdated") :: RemoteEvent
 local NotifyPlayer = Remotes:WaitForChild("NotifyPlayer") :: RemoteEvent
 
 local BuildingService = {}
-
-local MAX_PLOTS = 8
-local PLOT_SPACING_X = 44
-local PLOT_START_X = -((MAX_PLOTS - 1) * PLOT_SPACING_X) / 2
-local PLOT_Z = -34
-
-local plotOwners: { [number]: Player? } = {}
-local playerPlots: { [Player]: number } = {}
 
 local buildingsFolder = workspace:FindFirstChild("PlayerBuildings") :: Folder?
 if not buildingsFolder then
@@ -49,11 +43,6 @@ local function makePart(props: { [string]: any }): Part
 	return p
 end
 
-local function getPlotOrigin(plotIndex: number): Vector3
-	local x = PLOT_START_X + (plotIndex - 1) * PLOT_SPACING_X
-	return Vector3.new(x, 0, PLOT_Z)
-end
-
 local function countUnlockedFloors(floors: { [number]: any }): number
 	local count = 0
 	for _ in pairs(floors) do
@@ -63,13 +52,10 @@ local function countUnlockedFloors(floors: { [number]: any }): number
 end
 
 local function getDeskXOffsets(maxSlots: number): { number }
-	if maxSlots <= 3 then
-		return { -8, 0, 8 }
-	end
-	return { -9, -3, 3, 9 }
+	return if maxSlots <= 3 then { -8, 0, 8 } else { -9, -3, 3, 9 }
 end
 
-local function spawnVisualEmployee(floorModel: Model, emp: any, slotIndex: number, deskPos: Vector3)
+local function spawnVisualEmployee(floorModel: Model, emp: any, slotIndex: number, deskCF: CFrame)
 	local rInfo = RarityConfig.ByName[emp.Rarity] or RarityConfig.Ordered[1]
 	local npc = Instance.new("Model")
 	npc.Name = "Employee_" .. emp.Uid
@@ -78,7 +64,7 @@ local function spawnVisualEmployee(floorModel: Model, emp: any, slotIndex: numbe
 	local body = makePart({
 		Name = "Body",
 		Size = Vector3.new(1.8, 2.6, 1.1),
-		Position = deskPos + Vector3.new(0, 1.3, 1.7),
+		CFrame = deskCF * CFrame.new(0, 1.3, 1.7),
 		Color = rInfo.Color,
 		Material = Enum.Material.SmoothPlastic,
 		Parent = npc,
@@ -88,17 +74,16 @@ local function spawnVisualEmployee(floorModel: Model, emp: any, slotIndex: numbe
 		Name = "Head",
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(1.3, 1.3, 1.3),
-		Position = body.Position + Vector3.new(0, 2.0, 0),
+		CFrame = body.CFrame * CFrame.new(0, 2.0, 0),
 		Color = Color3.fromRGB(255, 220, 185),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = npc,
 	})
 
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.new(0, 130, 0, 40)
+	bb.Size = UDim2.new(0, 140, 0, 44)
 	bb.StudsOffset = Vector3.new(0, 2.2, 0)
-	bb.AlwaysOnTop = false
-	bb.MaxDistance = 60
+	bb.MaxDistance = 65
 	bb.Parent = head
 
 	local lbl = Instance.new("TextLabel")
@@ -106,7 +91,7 @@ local function spawnVisualEmployee(floorModel: Model, emp: any, slotIndex: numbe
 	lbl.BackgroundTransparency = 0.25
 	lbl.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
 	lbl.Font = Enum.Font.FredokaOne
-	lbl.Text = string.format("%s\n[%s]", emp.DisplayName, emp.Rarity)
+	lbl.Text = string.format("%s\n+%s/s", emp.DisplayName, GameConfig.FormatCash(emp.BaseIncome or 0))
 	lbl.TextColor3 = rInfo.Color
 	lbl.TextScaled = true
 	lbl.Parent = bb
@@ -119,7 +104,7 @@ local function spawnVisualEmployee(floorModel: Model, emp: any, slotIndex: numbe
 	npc:SetAttribute("SlotIndex", slotIndex)
 end
 
-local function buildFloorModel(buildingModel: Model, origin: Vector3, floorNum: number, floorData: any, employees: { [string]: any })
+local function buildFloorModel(buildingModel: Model, baseCF: CFrame, floorNum: number, floorData: any, employees: { [string]: any })
 	local existing = buildingModel:FindFirstChild("Floor_" .. tostring(floorNum))
 	if existing then
 		existing:Destroy()
@@ -133,64 +118,24 @@ local function buildFloorModel(buildingModel: Model, origin: Vector3, floorNum: 
 	local w = FloorConfig.FLOOR_WIDTH
 	local h = FloorConfig.FLOOR_HEIGHT
 	local d = FloorConfig.FLOOR_DEPTH
-	local baseY = (floorNum - 1) * (h + 1)
-	local basePos = origin + Vector3.new(0, baseY, 0)
+	local floorCF = baseCF * CFrame.new(0, (floorNum - 1) * (h + 1), 0)
 
 	local floorModel = Instance.new("Model")
 	floorModel.Name = "Floor_" .. tostring(floorNum)
 	floorModel.Parent = buildingModel
 
-	-- Floor slab & ceiling slab
-	local slab = makePart({
-		Name = "FloorSlab",
-		Size = Vector3.new(w, 1, d),
-		Position = basePos + Vector3.new(0, 0.5, 0),
-		Color = theme.FloorColor,
-		Material = theme.FloorMaterial,
-		Parent = floorModel,
-	})
-	makePart({
-		Name = "CeilingSlab",
-		Size = Vector3.new(w + 0.8, 1, d + 0.8),
-		Position = basePos + Vector3.new(0, h + 1.5, 0),
-		Color = Color3.fromRGB(58, 66, 84),
-		Material = Enum.Material.SmoothPlastic,
-		Parent = floorModel,
-	})
+	local slab = makePart({ Name = "FloorSlab", Size = Vector3.new(w, 1, d), CFrame = floorCF * CFrame.new(0, 0.5, 0), Color = theme.FloorColor, Material = theme.FloorMaterial, Parent = floorModel })
+	makePart({ Name = "CeilingSlab", Size = Vector3.new(w + 0.8, 1, d + 0.8), CFrame = floorCF * CFrame.new(0, h + 1.5, 0), Color = Color3.fromRGB(58, 66, 84), Material = Enum.Material.SmoothPlastic, Parent = floorModel })
+	makePart({ Name = "BackWall", Size = Vector3.new(w, h, 1), CFrame = floorCF * CFrame.new(0, h / 2 + 1, -d / 2 + 0.5), Color = theme.WallColor, Material = Enum.Material.SmoothPlastic, Parent = floorModel })
+	makePart({ Name = "LeftWall", Size = Vector3.new(1, h, d), CFrame = floorCF * CFrame.new(-w / 2 + 0.5, h / 2 + 1, 0), Color = theme.WallColor, Material = Enum.Material.SmoothPlastic, Parent = floorModel })
+	makePart({ Name = "RightWall", Size = Vector3.new(1, h, d), CFrame = floorCF * CFrame.new(w / 2 - 0.5, h / 2 + 1, 0), Color = theme.WallColor, Material = Enum.Material.SmoothPlastic, Parent = floorModel })
 
-	-- Back, Left, Right walls
-	makePart({
-		Name = "BackWall",
-		Size = Vector3.new(w, h, 1),
-		Position = basePos + Vector3.new(0, h / 2 + 1, -d / 2 + 0.5),
-		Color = theme.WallColor,
-		Material = Enum.Material.SmoothPlastic,
-		Parent = floorModel,
-	})
-	makePart({
-		Name = "LeftWall",
-		Size = Vector3.new(1, h, d),
-		Position = basePos + Vector3.new(-w / 2 + 0.5, h / 2 + 1, 0),
-		Color = theme.WallColor,
-		Material = Enum.Material.SmoothPlastic,
-		Parent = floorModel,
-	})
-	makePart({
-		Name = "RightWall",
-		Size = Vector3.new(1, h, d),
-		Position = basePos + Vector3.new(w / 2 - 0.5, h / 2 + 1, 0),
-		Color = theme.WallColor,
-		Material = Enum.Material.SmoothPlastic,
-		Parent = floorModel,
-	})
-
-	-- Front glass facade with entrance doorway
-	local frontZ = basePos.Z + d / 2 - 0.5
+	local frontZ = d / 2 - 0.5
 	for _, side in ipairs({ -1, 1 }) do
 		makePart({
 			Name = if side == -1 then "FrontGlassLeft" else "FrontGlassRight",
 			Size = Vector3.new(10, h, 0.6),
-			Position = Vector3.new(basePos.X + side * 9, basePos.Y + h / 2 + 1, frontZ),
+			CFrame = floorCF * CFrame.new(side * 9, h / 2 + 1, frontZ),
 			Color = theme.AccentColor,
 			Material = Enum.Material.Glass,
 			Transparency = 0.55,
@@ -198,31 +143,30 @@ local function buildFloorModel(buildingModel: Model, origin: Vector3, floorNum: 
 		})
 	end
 
-	-- Exterior side staircase connecting floors vertically
+	-- Exterior side stairwell connector
 	makePart({
 		Name = "StairConnector",
 		Size = Vector3.new(3.5, h + 1, 4),
-		Position = basePos + Vector3.new(w / 2 + 2, (h + 1) / 2, 6),
+		CFrame = floorCF * CFrame.new(w / 2 + 2, (h + 1) / 2, 6),
 		Color = Color3.fromRGB(82, 92, 112),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = floorModel,
 	})
 
-	-- Floor theme sign
+	-- Floor theme sign facing the road (+Z in local floor space)
 	local signPart = makePart({
 		Name = "FloorSign",
 		Size = Vector3.new(14, 2.4, 0.6),
-		Position = Vector3.new(basePos.X, basePos.Y + h - 0.4, frontZ + 0.4),
+		CFrame = floorCF * CFrame.new(0, h - 0.4, frontZ + 0.4),
 		Color = Color3.fromRGB(30, 36, 52),
 		Material = Enum.Material.SmoothPlastic,
 		Parent = floorModel,
 	})
 	local sGui = Instance.new("SurfaceGui")
-	sGui.Face = Enum.NormalId.Front
+	sGui.Face = Enum.NormalId.Back
 	sGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	sGui.PixelsPerStud = 36
 	sGui.Parent = signPart
-
 	local sLbl = Instance.new("TextLabel")
 	sLbl.Size = UDim2.fromScale(1, 1)
 	sLbl.BackgroundTransparency = 1
@@ -232,11 +176,10 @@ local function buildFloorModel(buildingModel: Model, origin: Vector3, floorNum: 
 	sLbl.TextScaled = true
 	sLbl.Parent = sGui
 
-	-- Interior ceiling light
 	local lightPart = makePart({
 		Name = "CeilingLight",
 		Size = Vector3.new(8, 0.3, 3),
-		Position = basePos + Vector3.new(0, h + 0.85, 0),
+		CFrame = floorCF * CFrame.new(0, h + 0.85, 0),
 		Color = theme.LightColor,
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -248,24 +191,21 @@ local function buildFloorModel(buildingModel: Model, origin: Vector3, floorNum: 
 	ptLight.Color = theme.LightColor
 	ptLight.Parent = lightPart
 
-	-- Workstations & visual assigned employees
 	local offsets = getDeskXOffsets(theme.MaxSlots)
 	local assignedIds: { string } = (floorData and floorData.AssignedEmployeeIds) or {}
-
 	for idx, xOff in ipairs(offsets) do
-		local deskPos = basePos + Vector3.new(xOff, 1, -4)
+		local deskCF = floorCF * CFrame.new(xOff, 1, -4)
 		makePart({
 			Name = "Desk_" .. tostring(idx),
 			Size = Vector3.new(4.8, 2.4, 2.6),
-			Position = deskPos + Vector3.new(0, 1.2, 0),
+			CFrame = deskCF * CFrame.new(0, 1.2, 0),
 			Color = theme.AccentColor,
 			Material = Enum.Material.SmoothPlastic,
 			Parent = floorModel,
 		})
-
 		local assignedUid = assignedIds[idx]
 		if assignedUid and employees[assignedUid] then
-			spawnVisualEmployee(floorModel, employees[assignedUid], idx, deskPos)
+			spawnVisualEmployee(floorModel, employees[assignedUid], idx, deskCF)
 		end
 	end
 
@@ -274,13 +214,14 @@ end
 
 local function syncBuildingToClient(player: Player)
 	local profile = DataManager.GetProfile(player)
+	local plot = PlotService.GetPlayerPlot(player)
 	if not profile then
 		return
 	end
 	BuildingUpdated:FireClient(player, {
 		UnlockedFloors = countUnlockedFloors(profile.Floors),
 		Floors = profile.Floors,
-		PlotIndex = playerPlots[player],
+		PlotIndex = if plot then plot.Index else nil,
 	})
 end
 
@@ -290,35 +231,15 @@ function BuildingService.AssignPlot(player: Player)
 		return
 	end
 
-	local chosenPlot: number? = nil
-	for i = 1, MAX_PLOTS do
-		if plotOwners[i] == nil then
-			chosenPlot = i
-			break
-		end
-	end
-	if not chosenPlot then
-		warn("[BuildingService] No free building plots available for " .. player.Name)
+	local plot = PlotService.AssignPlot(player)
+	if not plot then
 		return
 	end
 
-	plotOwners[chosenPlot] = player
-	playerPlots[player] = chosenPlot
-
-	local origin = getPlotOrigin(chosenPlot)
+	local baseCF = PlotService.GetBuildingCFrame(plot.Index)
 	local buildingModel = Instance.new("Model")
 	buildingModel.Name = "Building_" .. tostring(player.UserId)
 	buildingModel.Parent = buildingsFolder
-
-	-- Owner nameplate at entrance
-	local ownerPad = makePart({
-		Name = "PlotPad",
-		Size = Vector3.new(FloorConfig.FLOOR_WIDTH + 6, 0.5, FloorConfig.FLOOR_DEPTH + 10),
-		Position = origin + Vector3.new(0, 0.25, 3),
-		Color = Color3.fromRGB(185, 194, 208),
-		Material = Enum.Material.Concrete,
-		Parent = buildingModel,
-	})
 
 	local unlocked = countUnlockedFloors(profile.Floors)
 	for floorNum = 1, unlocked do
@@ -331,19 +252,14 @@ function BuildingService.AssignPlot(player: Player)
 				AssignedEmployeeIds = {},
 			}
 		end
-		buildFloorModel(buildingModel, origin, floorNum, profile.Floors[floorNum], profile.Employees)
+		buildFloorModel(buildingModel, baseCF, floorNum, profile.Floors[floorNum], profile.Employees)
 	end
 
-	buildingModel.PrimaryPart = ownerPad
 	syncBuildingToClient(player)
 end
 
 function BuildingService.ReleasePlot(player: Player)
-	local plotIdx = playerPlots[player]
-	if plotIdx then
-		plotOwners[plotIdx] = nil
-		playerPlots[player] = nil
-	end
+	PlotService.ReleasePlot(player)
 	if buildingsFolder then
 		local b = buildingsFolder:FindFirstChild("Building_" .. tostring(player.UserId))
 		if b then
@@ -354,8 +270,8 @@ end
 
 function BuildingService.HandleBuyFloor(player: Player)
 	local profile = DataManager.GetProfile(player)
-	local plotIdx = playerPlots[player]
-	if not profile or not plotIdx then
+	local plot = PlotService.GetPlayerPlot(player)
+	if not profile or not plot then
 		return
 	end
 
@@ -365,12 +281,10 @@ function BuildingService.HandleBuyFloor(player: Player)
 		NotifyPlayer:FireClient(player, "You already unlocked all available floors!", "Info")
 		return
 	end
-
 	if not CurrencyService.CanAfford(player, nextTheme.Price) then
 		NotifyPlayer:FireClient(player, "Not enough cash! Need " .. GameConfig.FormatCash(nextTheme.Price), "Error")
 		return
 	end
-
 	if not CurrencyService.SpendCash(player, nextTheme.Price, "BuyFloor_" .. tostring(nextFloorNum)) then
 		return
 	end
@@ -384,9 +298,10 @@ function BuildingService.HandleBuyFloor(player: Player)
 
 	local buildingModel = buildingsFolder and buildingsFolder:FindFirstChild("Building_" .. tostring(player.UserId))
 	if buildingModel and buildingModel:IsA("Model") then
-		buildFloorModel(buildingModel, getPlotOrigin(plotIdx), nextFloorNum, profile.Floors[nextFloorNum], profile.Employees)
+		buildFloorModel(buildingModel, PlotService.GetBuildingCFrame(plot.Index), nextFloorNum, profile.Floors[nextFloorNum], profile.Employees)
 	end
 
+	IncomeService.RecalculateIncome(player)
 	NotifyPlayer:FireClient(player, string.format("Unlocked Floor %d: %s!", nextFloorNum, nextTheme.Name), "Success")
 	syncBuildingToClient(player)
 end
@@ -408,8 +323,8 @@ function BuildingService.HandleAssignEmployee(player: Player, floorIndex: any, e
 	end
 	local floorNum = math.floor(floorIndex)
 	local profile = DataManager.GetProfile(player)
-	local plotIdx = playerPlots[player]
-	if not profile or not plotIdx then
+	local plot = PlotService.GetPlayerPlot(player)
+	if not profile or not plot then
 		return
 	end
 
@@ -424,7 +339,6 @@ function BuildingService.HandleAssignEmployee(player: Player, floorIndex: any, e
 		NotifyPlayer:FireClient(player, string.format("Employee already assigned to Floor %d!", alreadyFloor), "Error")
 		return
 	end
-
 	if #floorData.AssignedEmployeeIds >= theme.MaxSlots then
 		NotifyPlayer:FireClient(player, string.format("Floor %d is full (%d/%d)!", floorNum, theme.MaxSlots, theme.MaxSlots), "Error")
 		return
@@ -434,9 +348,10 @@ function BuildingService.HandleAssignEmployee(player: Player, floorIndex: any, e
 
 	local buildingModel = buildingsFolder and buildingsFolder:FindFirstChild("Building_" .. tostring(player.UserId))
 	if buildingModel and buildingModel:IsA("Model") then
-		buildFloorModel(buildingModel, getPlotOrigin(plotIdx), floorNum, floorData, profile.Employees)
+		buildFloorModel(buildingModel, PlotService.GetBuildingCFrame(plot.Index), floorNum, floorData, profile.Employees)
 	end
 
+	IncomeService.RecalculateIncome(player)
 	syncBuildingToClient(player)
 end
 
@@ -446,8 +361,8 @@ function BuildingService.HandleRemoveEmployee(player: Player, floorIndex: any, e
 	end
 	local floorNum = math.floor(floorIndex)
 	local profile = DataManager.GetProfile(player)
-	local plotIdx = playerPlots[player]
-	if not profile or not plotIdx then
+	local plot = PlotService.GetPlayerPlot(player)
+	if not profile or not plot then
 		return
 	end
 
@@ -470,9 +385,10 @@ function BuildingService.HandleRemoveEmployee(player: Player, floorIndex: any, e
 
 	local buildingModel = buildingsFolder and buildingsFolder:FindFirstChild("Building_" .. tostring(player.UserId))
 	if buildingModel and buildingModel:IsA("Model") then
-		buildFloorModel(buildingModel, getPlotOrigin(plotIdx), floorNum, floorData, profile.Employees)
+		buildFloorModel(buildingModel, PlotService.GetBuildingCFrame(plot.Index), floorNum, floorData, profile.Employees)
 	end
 
+	IncomeService.RecalculateIncome(player)
 	syncBuildingToClient(player)
 end
 
