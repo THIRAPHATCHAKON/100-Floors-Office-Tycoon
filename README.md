@@ -21,12 +21,13 @@ src/
 
 ## Development Phases
 
-- **Phase 1: Core Foundation** (Completed)
-  - Project folder architecture & RemoteEvents
+- **Phase 1: Core Foundation** (Completed & Verified)
+  - Project folder architecture (`ReplicatedStorage`, `ServerScriptService`, `StarterGui`, `StarterPlayer`, `Workspace/Map`) & `default.project.json` for Rojo
   - `DataManager` with `DataStoreService`, schema reconciliation, auto-save, and `BindToClose`
-  - Server-authoritative `CurrencyService` & `leaderstats`
+  - Server-authoritative `CurrencyService` (`$100` starting cash) & `leaderstats`
   - Offline earnings calculation
   - Responsive `RollingSimulatorHUD` & `ClientMain` controller
+  - Starting Office Building (`Workspace/Map/StartingBuilding/Floor_1` with 3 starter workstations) & `PlayerPlaza`
 - **Phase 2: Rolling System** (Planned)
 - **Phase 3: Building & Floor System** (Planned)
 - **Phase 4: Progression, Upgrades & Rebirth** (Planned)
