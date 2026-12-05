@@ -29,6 +29,7 @@ export type PlayerProfile = {
 	XP: number,
 	IncomePerSecond: number,
 	Employees: { [string]: any },
+	EquippedEmployeeIds: { string },
 	Floors: { [number]: FloorData },
 	Upgrades: {
 		Luck: number,
@@ -56,6 +57,7 @@ local DEFAULT_PROFILE: PlayerProfile = {
 	XP = 0,
 	IncomePerSecond = 0,
 	Employees = {},
+	EquippedEmployeeIds = {},
 	Floors = {
 		[1] = {
 			Level = 1,
@@ -111,7 +113,7 @@ local function reconcile(target: any, template: any)
 		if target[k] == nil then
 			target[k] = deepCopy(v)
 		elseif typeof(v) == "table" and typeof(target[k]) == "table" then
-			if k ~= "Employees" and k ~= "Floors" and k ~= "Achievements" then
+			if k ~= "Employees" and k ~= "EquippedEmployeeIds" and k ~= "Floors" and k ~= "Achievements" then
 				reconcile(target[k], v)
 			end
 		end

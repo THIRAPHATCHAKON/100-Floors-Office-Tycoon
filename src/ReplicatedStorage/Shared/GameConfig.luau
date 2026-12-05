@@ -12,6 +12,9 @@ GameConfig.DATASTORE_NAME = "RollingSimulator_v1"
 
 -- Economy defaults
 GameConfig.STARTING_CASH = 100
+GameConfig.ROLL_COST = 25
+GameConfig.MULTI_ROLL_COUNT = 3
+GameConfig.MAX_EQUIPPED_EMPLOYEES = 3
 GameConfig.AUTO_SAVE_INTERVAL = 60 -- seconds
 GameConfig.OFFLINE_EARNINGS_CAP_SECONDS = 8 * 3600 -- 8 hours max offline earnings
 GameConfig.OFFLINE_EARNINGS_RATE = 0.5 -- 50% of active income while offline

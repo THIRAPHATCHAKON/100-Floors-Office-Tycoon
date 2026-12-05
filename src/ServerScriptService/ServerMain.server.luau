@@ -16,10 +16,13 @@ local Services = ServerScriptService:WaitForChild("Services")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local DataManager = require(Services:WaitForChild("DataManager"))
 local CurrencyService = require(Services:WaitForChild("CurrencyService"))
+local RollingService = require(Services:WaitForChild("RollingService"))
 
 local SyncPlayerData = Remotes:WaitForChild("SyncPlayerData") :: RemoteEvent
 local RequestDataSync = Remotes:WaitForChild("RequestDataSync") :: RemoteEvent
 local NotifyPlayer = Remotes:WaitForChild("NotifyPlayer") :: RemoteEvent
+local RequestRoll = Remotes:WaitForChild("RequestRoll") :: RemoteEvent
+local ToggleEquipEmployee = Remotes:WaitForChild("ToggleEquipEmployee") :: RemoteEvent
 
 local function onPlayerAdded(player: Player)
 	local profile = DataManager.LoadProfile(player)
@@ -50,10 +53,12 @@ local function onPlayerAdded(player: Player)
 	end
 
 	CurrencyService.SetupLeaderstats(player)
+	RollingService.RecalculateIncome(player)
 	SyncPlayerData:FireClient(player, profile)
 end
 
 local function onPlayerRemoving(player: Player)
+	RollingService.CleanupPlayer(player)
 	DataManager.ReleaseProfile(player)
 end
 
@@ -62,6 +67,14 @@ RequestDataSync.OnServerEvent:Connect(function(player: Player)
 	if profile then
 		SyncPlayerData:FireClient(player, profile)
 	end
+end)
+
+RequestRoll.OnServerEvent:Connect(function(player: Player, count: any)
+	RollingService.HandleRollRequest(player, count)
+end)
+
+ToggleEquipEmployee.OnServerEvent:Connect(function(player: Player, employeeUid: any)
+	RollingService.HandleToggleEquip(player, employeeUid)
 end)
 
 Players.PlayerAdded:Connect(onPlayerAdded)

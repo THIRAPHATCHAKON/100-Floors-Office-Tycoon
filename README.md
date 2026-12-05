@@ -28,7 +28,11 @@ src/
   - Offline earnings calculation
   - Responsive `RollingSimulatorHUD` & `ClientMain` controller
   - Starting Office Building (`Workspace/Map/StartingBuilding/Floor_1` with 3 starter workstations) & `PlayerPlaza`
-- **Phase 2: Rolling System** (Planned)
+- **Phase 2: Employee Rolling System** (Completed & Verified)
+  - `RarityConfig` (7 tiers summing to 100%, assert self-checked)
+  - `EmployeeDatabase` (12 employees across 9 professions & 7 rarities)
+  - Server-authoritative `RollingService` (Single Roll, Multi Roll x3, rate limit, GUIDs, Equip/Unequip)
+  - Responsive Roll Bar (Single, x3, Auto Roll), animated Roll Result Overlay, and Employee Inventory Modal (Sort by Rarity/Income, Equip/Unequip)
 - **Phase 3: Building & Floor System** (Planned)
 - **Phase 4: Progression, Upgrades & Rebirth** (Planned)
 - **Phase 5: Polish & Optimization** (Planned)
