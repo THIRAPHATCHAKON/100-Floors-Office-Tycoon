@@ -106,52 +106,41 @@ local function makeTree(parent: Instance, pos: Vector3, scale: number)
 	})
 end
 
-local function makeMountainPeak(parent: Instance, pos: Vector3, radiusX: number, height: number, radiusZ: number, yawDeg: number, hasSnowCap: boolean)
+local function makeMountainPeak(parent: Instance, pos: Vector3, radiusX: number, height: number, radiusZ: number, yawDeg: number, _hasSnowCap: boolean)
 	local mtn = Instance.new("Model")
-	mtn.Name = "Mountain"
+	mtn.Name = "GreenHill"
 	mtn.Parent = parent
 
 	local cf = CFrame.new(pos) * CFrame.Angles(0, math.rad(yawDeg), 0)
 
-	-- Green foothill skirt
+	-- Wide soft green foothill base
 	makePart({
 		Name = "Foothill",
-		Size = Vector3.new(radiusX * 1.45, height * 0.32, radiusZ * 1.45),
-		CFrame = cf * CFrame.new(0, height * 0.14, 0) * CFrame.Angles(math.rad(4), 0, math.rad(-3)),
-		Color = Color3.fromRGB(78, 142, 72),
+		Size = Vector3.new(radiusX * 1.5, height * 0.4, radiusZ * 1.5),
+		CFrame = cf * CFrame.new(0, height * 0.16, 0),
+		Color = Color3.fromRGB(76, 146, 68),
 		Material = Enum.Material.Grass,
 		Parent = mtn,
 	})
 
-	-- Main rocky mountain body (angled wedge ridge for natural silhouette)
+	-- Low, gentle green mountain slopes
 	local ridge1 = Instance.new("WedgePart")
-	ridge1.Name = "RockSlopeA"
+	ridge1.Name = "GreenSlopeA"
 	ridge1.Anchored = true
-	ridge1.Size = Vector3.new(radiusX, height, radiusZ * 0.6)
-	ridge1.CFrame = cf * CFrame.new(0, height * 0.48, -radiusZ * 0.25)
-	ridge1.Color = Color3.fromRGB(108, 114, 122)
-	ridge1.Material = Enum.Material.Slate
+	ridge1.Size = Vector3.new(radiusX, height, radiusZ * 0.65)
+	ridge1.CFrame = cf * CFrame.new(0, height * 0.45, -radiusZ * 0.28)
+	ridge1.Color = Color3.fromRGB(82, 154, 74)
+	ridge1.Material = Enum.Material.Grass
 	ridge1.Parent = mtn
 
 	local ridge2 = Instance.new("WedgePart")
-	ridge2.Name = "RockSlopeB"
+	ridge2.Name = "GreenSlopeB"
 	ridge2.Anchored = true
-	ridge2.Size = Vector3.new(radiusX, height, radiusZ * 0.6)
-	ridge2.CFrame = cf * CFrame.new(0, height * 0.48, radiusZ * 0.25) * CFrame.Angles(0, math.rad(180), 0)
-	ridge2.Color = Color3.fromRGB(98, 104, 114)
-	ridge2.Material = Enum.Material.Slate
+	ridge2.Size = Vector3.new(radiusX, height, radiusZ * 0.65)
+	ridge2.CFrame = cf * CFrame.new(0, height * 0.45, radiusZ * 0.28) * CFrame.Angles(0, math.rad(180), 0)
+	ridge2.Color = Color3.fromRGB(70, 138, 66)
+	ridge2.Material = Enum.Material.Grass
 	ridge2.Parent = mtn
-
-	if hasSnowCap then
-		local cap = Instance.new("WedgePart")
-		cap.Name = "SnowCap"
-		cap.Anchored = true
-		cap.Size = Vector3.new(radiusX * 0.42, height * 0.24, radiusZ * 0.3)
-		cap.CFrame = cf * CFrame.new(0, height * 0.88, 0)
-		cap.Color = Color3.fromRGB(238, 244, 252)
-		cap.Material = Enum.Material.Snow
-		cap.Parent = mtn
-	end
 end
 
 local function makeBushAndFlowers(parent: Instance, pos: Vector3, flowerColor: Color3)
@@ -279,26 +268,26 @@ local function buildMountainRing(mapFolder: Folder)
 	mtnFolder.Name = "Mountains"
 	mtnFolder.Parent = mapFolder
 
-	-- Massive North & South mountain ranges framing the expanded valley
-	local northSouthXs = { -540, -405, -270, -135, 0, 135, 270, 405, 540 }
+	-- Distant, low, lush green rolling mountain ranges far on the horizon
+	local northSouthXs = { -780, -585, -390, -195, 0, 195, 390, 585, 780 }
 	for i, x in ipairs(northSouthXs) do
-		local hN = 120 + (i % 3) * 42
-		local hS = 115 + ((i + 1) % 3) * 45
-		makeMountainPeak(mtnFolder, Vector3.new(x, -2, -310 - (i % 2) * 45), 175, hN, 175, (i * 19) % 35 - 17, hN >= 150)
-		makeMountainPeak(mtnFolder, Vector3.new(x, -2, 310 + ((i + 1) % 2) * 45), 175, hS, 175, (i * 23) % 35 - 17, hS >= 150)
-		-- Second towering distant ridge behind so zero void is ever visible
-		makeMountainPeak(mtnFolder, Vector3.new(x + 45, -2, -460), 230, hN + 75, 210, 12, true)
-		makeMountainPeak(mtnFolder, Vector3.new(x - 45, -2, 460), 230, hS + 75, 210, -12, true)
+		local hN = 44 + (i % 3) * 14
+		local hS = 42 + ((i + 1) % 3) * 15
+		makeMountainPeak(mtnFolder, Vector3.new(x, -2, -590 - (i % 2) * 55), 240, hN, 220, (i * 19) % 30 - 15, false)
+		makeMountainPeak(mtnFolder, Vector3.new(x, -2, 590 + ((i + 1) % 2) * 55), 240, hS, 220, (i * 23) % 30 - 15, false)
+		-- Second gentle green ridge behind near map boundary
+		makeMountainPeak(mtnFolder, Vector3.new(x + 70, -2, -790), 290, hN + 22, 260, 10, false)
+		makeMountainPeak(mtnFolder, Vector3.new(x - 70, -2, 790), 290, hS + 22, 260, -10, false)
 	end
 
-	-- Massive East & West mountain ranges closing the ends of the valley
-	local eastWestZs = { -280, -140, 0, 140, 280 }
+	-- Distant East & West green rolling hills
+	local eastWestZs = { -520, -260, 0, 260, 520 }
 	for i, z in ipairs(eastWestZs) do
-		local h = 135 + (i % 3) * 40
-		makeMountainPeak(mtnFolder, Vector3.new(-470 - (i % 2) * 40, -2, z), 190, h, 175, 90 + (i * 11) % 20 - 10, h >= 165)
-		makeMountainPeak(mtnFolder, Vector3.new(470 + ((i + 1) % 2) * 40, -2, z), 190, h, 175, -90 + (i * 13) % 20 - 10, h >= 165)
-		makeMountainPeak(mtnFolder, Vector3.new(-610, -2, z + 35), 230, h + 70, 210, 82, true)
-		makeMountainPeak(mtnFolder, Vector3.new(610, -2, z - 35), 230, h + 70, 210, -82, true)
+		local h = 48 + (i % 3) * 14
+		makeMountainPeak(mtnFolder, Vector3.new(-740 - (i % 2) * 50, -2, z), 260, h, 240, 90 + (i * 11) % 18 - 9, false)
+		makeMountainPeak(mtnFolder, Vector3.new(740 + ((i + 1) % 2) * 50, -2, z), 260, h, 240, -90 + (i * 13) % 18 - 9, false)
+		makeMountainPeak(mtnFolder, Vector3.new(-900, -2, z + 50), 300, h + 20, 270, 84, false)
+		makeMountainPeak(mtnFolder, Vector3.new(900, -2, z - 50), 300, h + 20, 270, -84, false)
 	end
 end
 
@@ -319,10 +308,10 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 		end
 	end
 
-	-- Huge expanded green grassy valley ground (no edge void visible)
+	-- Max-width 2048x2048 green valley ground
 	local baseplate = workspace:FindFirstChild("Baseplate")
 	if baseplate and baseplate:IsA("BasePart") then
-		baseplate.Size = Vector3.new(2048, 2, 1600)
+		baseplate.Size = Vector3.new(2048, 2, 2048)
 		baseplate.Position = Vector3.new(0, -1, 0)
 		baseplate.Color = Color3.fromRGB(78, 152, 70)
 		baseplate.Material = Enum.Material.Grass
@@ -331,19 +320,19 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 	local mapFolder = Instance.new("Folder")
 	mapFolder.Name = "SuburbanMap"
 
-	-- 1. Central Asphalt Road (wide boulevard extending across the valley)
+	-- 1. Central Asphalt Road spanning all distant plots cleanly
 	local roadFolder = Instance.new("Folder")
 	roadFolder.Name = "CentralRoad"
 	roadFolder.Parent = mapFolder
 
-	local roadLen = 760
+	local roadLen = 1040
 	makePart({ Name = "AsphaltRoad", Size = Vector3.new(roadLen, 0.4, 28), Position = Vector3.new(0, 0.2, 0), Color = Color3.fromRGB(50, 54, 62), Material = Enum.Material.Asphalt, Parent = roadFolder })
 
 	for _, zOff in ipairs({ -0.65, 0.65 }) do
 		makePart({ Name = "CenterLine", Size = Vector3.new(roadLen - 10, 0.08, 0.5), Position = Vector3.new(0, 0.44, zOff), Color = Color3.fromRGB(246, 202, 62), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = roadFolder })
 	end
 
-	for x = -352, 352, 18 do
+	for x = -486, 486, 18 do
 		for _, zOff in ipairs({ -7.5, 7.5 }) do
 			makePart({ Name = "LaneDash", Size = Vector3.new(8, 0.08, 0.45), Position = Vector3.new(x, 0.44, zOff), Color = Color3.fromRGB(240, 244, 248), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = roadFolder })
 		end
@@ -354,27 +343,28 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?)
 		makePart({ Name = if sideZ < 0 then "NorthSidewalk" else "SouthSidewalk", Size = Vector3.new(roadLen, 0.65, 9), Position = Vector3.new(0, 0.32, sideZ), Color = Color3.fromRGB(206, 210, 218), Material = Enum.Material.Concrete, Parent = roadFolder })
 	end
 
-	-- 2. Street Lamps, Benches, Trees & Foothill Forest
+	-- 2. Street Lamps, Benches, Trees in the huge 112-stud gaps between plots
 	local decoFolder = Instance.new("Folder")
 	decoFolder.Name = "Decorations"
 	decoFolder.Parent = mapFolder
 
-	for x = -330, 330, 110 do
+	for x = -450, 450, 90 do
 		makeStreetLamp(decoFolder, Vector3.new(x, 0.6, -15.2))
 		makeStreetLamp(decoFolder, Vector3.new(x, 0.6, 15.2))
-		makeBench(decoFolder, Vector3.new(x + 14, 0.6, -20.5), 0)
-		makeBench(decoFolder, Vector3.new(x - 14, 0.6, 20.5), 180)
+		if x % 180 == 0 then
+			makeBench(decoFolder, Vector3.new(x + 14, 0.6, -20.5), 0)
+			makeBench(decoFolder, Vector3.new(x - 14, 0.6, 20.5), 180)
+		end
 	end
 
-	-- Trees in the wide 46-stud gaps between plots & lush forest perimeter toward mountains
-	for _, gx in ipairs({ -330, -220, -110, 0, 110, 220, 330 }) do
-		makeTree(decoFolder, Vector3.new(gx, 0, -45), 1.35)
-		makeTree(decoFolder, Vector3.new(gx - 8, 0, -78), 1.2)
-		makeTree(decoFolder, Vector3.new(gx + 16, 0, -145), 1.65)
-		makeTree(decoFolder, Vector3.new(gx, 0, 45), 1.35)
-		makeTree(decoFolder, Vector3.new(gx + 8, 0, 78), 1.2)
-		makeTree(decoFolder, Vector3.new(gx - 16, 0, 145), 1.65)
-		makePart({ Name = "Rock", Size = Vector3.new(4.2, 2.2, 3.4), Position = Vector3.new(gx + 4, 0.8, -32), Color = Color3.fromRGB(126, 132, 140), Material = Enum.Material.Slate, Parent = decoFolder })
+	for _, gx in ipairs({ -360, -180, 0, 180, 360 }) do
+		makeTree(decoFolder, Vector3.new(gx - 18, 0, -48), 1.35)
+		makeTree(decoFolder, Vector3.new(gx + 18, 0, -68), 1.25)
+		makeTree(decoFolder, Vector3.new(gx, 0, -180), 1.6)
+		makeTree(decoFolder, Vector3.new(gx + 18, 0, 48), 1.35)
+		makeTree(decoFolder, Vector3.new(gx - 18, 0, 68), 1.25)
+		makeTree(decoFolder, Vector3.new(gx, 0, 180), 1.6)
+		makePart({ Name = "Rock", Size = Vector3.new(4.2, 2.2, 3.4), Position = Vector3.new(gx + 4, 0.8, -36), Color = Color3.fromRGB(126, 132, 140), Material = Enum.Material.Slate, Parent = decoFolder })
 	end
 
 	-- 3. Surrounding Layered Mountains

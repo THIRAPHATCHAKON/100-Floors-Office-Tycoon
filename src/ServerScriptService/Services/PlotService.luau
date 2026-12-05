@@ -15,12 +15,12 @@ export type PlotConfig = {
 	FacingYaw: number, -- 0 = faces +Z (South/road), 180 = faces -Z (North/road)
 }
 
-PlotService.PLOT_WIDTH = 64
-PlotService.PLOT_DEPTH = 58
+PlotService.PLOT_WIDTH = 68
+PlotService.PLOT_DEPTH = 60
 
-local PLOT_X_POSITIONS = { -165, -55, 55, 165 }
-local NORTH_Z = -58
-local SOUTH_Z = 58
+local PLOT_X_POSITIONS = { -270, -90, 90, 270 }
+local NORTH_Z = -62
+local SOUTH_Z = 62
 
 PlotService.Plots = {} :: { [number]: PlotConfig }
 
