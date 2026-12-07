@@ -1,10 +1,4 @@
 --!strict
---[[
-	RollingService.luau
-	Server-authoritative employee rolling, inventory management, and equip/unequip logic.
-	Location: ServerScriptService/Services/RollingService
-]]
-
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,13 +10,14 @@ local RarityConfig = require(Shared:WaitForChild("RarityConfig"))
 local EmployeeDatabase = require(Shared:WaitForChild("EmployeeDatabase"))
 local DataManager = require(script.Parent:WaitForChild("DataManager"))
 local CurrencyService = require(script.Parent:WaitForChild("CurrencyService"))
+local BuildingService = require(script.Parent:WaitForChild("BuildingService"))
+local FloorConfig = require(Shared:WaitForChild("FloorConfig"))
 
 local RollResult = Remotes:WaitForChild("RollResult") :: RemoteEvent
 local InventoryUpdated = Remotes:WaitForChild("InventoryUpdated") :: RemoteEvent
 local NotifyPlayer = Remotes:WaitForChild("NotifyPlayer") :: RemoteEvent
 
 local RollingService = {}
-
 local lastRollTime: { [Player]: number } = {}
 local ROLL_COOLDOWN = 0.45
 
@@ -40,7 +35,6 @@ function RollingService.RecalculateIncome(player: Player)
 	if not profile then
 		return
 	end
-
 	local totalIncome = 0
 	for _, uid in ipairs(profile.EquippedEmployeeIds) do
 		local emp = profile.Employees[uid]
@@ -52,7 +46,6 @@ function RollingService.RecalculateIncome(player: Player)
 end
 
 function RollingService.HandleRollRequest(player: Player, requestedCount: any)
-	-- Validate input (prevent client exploit)
 	if typeof(requestedCount) ~= "number" then
 		return
 	end
@@ -61,7 +54,6 @@ function RollingService.HandleRollRequest(player: Player, requestedCount: any)
 		return
 	end
 
-	-- Rate limit
 	local now = os.clock()
 	if lastRollTime[player] and (now - lastRollTime[player]) < ROLL_COOLDOWN then
 		return
@@ -77,23 +69,22 @@ function RollingService.HandleRollRequest(player: Player, requestedCount: any)
 		NotifyPlayer:FireClient(player, "Not enough cash! Need " .. GameConfig.FormatCash(totalCost), "Error")
 		return
 	end
-
 	if not CurrencyService.SpendCash(player, totalCost, "EmployeeRoll") then
 		return
 	end
 
 	lastRollTime[player] = now
-
 	local rolledList = {}
 	for _ = 1, count do
 		local rarity = RarityConfig.RollRarity()
 		local template = EmployeeDatabase.GetRandomByRarity(rarity.Name)
 		local uid = HttpService:GenerateGUID(false)
-
 		local employeeRecord = {
 			Uid = uid,
+			Id = template.Id,
 			TemplateId = template.TemplateId,
 			DisplayName = template.DisplayName,
+			Name = template.Name,
 			Profession = template.Profession,
 			Rarity = template.Rarity,
 			BaseIncome = template.BaseIncome,
@@ -101,17 +92,12 @@ function RollingService.HandleRollRequest(player: Player, requestedCount: any)
 			IconText = template.IconText,
 			Level = 1,
 		}
-
 		profile.Employees[uid] = employeeRecord
 		profile.Stats.TotalRolls += 1
 		table.insert(rolledList, employeeRecord)
 	end
 
-	RollResult:FireClient(player, {
-		Results = rolledList,
-		TotalRolls = profile.Stats.TotalRolls,
-	})
-
+	RollResult:FireClient(player, { Results = rolledList, TotalRolls = profile.Stats.TotalRolls })
 	InventoryUpdated:FireClient(player, {
 		Employees = profile.Employees,
 		EquippedEmployeeIds = profile.EquippedEmployeeIds,
@@ -133,18 +119,13 @@ function RollingService.HandleToggleEquip(player: Player, employeeUid: any)
 		table.remove(profile.EquippedEmployeeIds, equippedIdx)
 	else
 		if #profile.EquippedEmployeeIds >= GameConfig.MAX_EQUIPPED_EMPLOYEES then
-			NotifyPlayer:FireClient(
-				player,
-				string.format("Max %d employees equipped! Unequip one first.", GameConfig.MAX_EQUIPPED_EMPLOYEES),
-				"Error"
-			)
+			NotifyPlayer:FireClient(player, string.format("Max %d employees equipped! Unequip one first.", GameConfig.MAX_EQUIPPED_EMPLOYEES), "Error")
 			return
 		end
 		table.insert(profile.EquippedEmployeeIds, employeeUid)
 	end
 
 	RollingService.RecalculateIncome(player)
-
 	InventoryUpdated:FireClient(player, {
 		Employees = profile.Employees,
 		EquippedEmployeeIds = profile.EquippedEmployeeIds,

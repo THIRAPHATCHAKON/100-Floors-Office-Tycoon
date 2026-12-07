@@ -1,50 +1,32 @@
 --!strict
---[[
-	RarityConfig.luau
-	Configurable 7-tier rarity system (total probability = 100%).
-	Location: ReplicatedStorage/Shared/RarityConfig
-]]
-
 local RarityConfig = {}
 
-export type RarityInfo = {
-	Name: string,
-	Order: number,
-	Chance: number, -- percentage (sum must equal 100)
-	Color: Color3,
-	Glow: boolean,
+RarityConfig.Ordered = {
+	{ Name = "Poor", Weight = 34, Multiplier = 0.6, Color = Color3.fromRGB(132, 122, 114) },
+	{ Name = "Common", Weight = 32, Multiplier = 1, Color = Color3.fromRGB(180, 186, 196) },
+	{ Name = "Uncommon", Weight = 18, Multiplier = 2.2, Color = Color3.fromRGB(92, 214, 118) },
+	{ Name = "Rare", Weight = 9.5, Multiplier = 5, Color = Color3.fromRGB(72, 156, 255) },
+	{ Name = "Epic", Weight = 4.2, Multiplier = 12, Color = Color3.fromRGB(184, 96, 255) },
+	{ Name = "Legendary", Weight = 1.6, Multiplier = 30, Color = Color3.fromRGB(255, 196, 54) },
+	{ Name = "Mythic", Weight = 0.5, Multiplier = 80, Color = Color3.fromRGB(255, 76, 112) },
+	{ Name = "Secret", Weight = 0.2, Multiplier = 220, Color = Color3.fromRGB(255, 255, 255) },
 }
 
-RarityConfig.Ordered = {
-	{ Name = "Common", Order = 1, Chance = 50.0, Color = Color3.fromRGB(175, 184, 198), Glow = false },
-	{ Name = "Uncommon", Order = 2, Chance = 25.0, Color = Color3.fromRGB(82, 204, 114), Glow = false },
-	{ Name = "Rare", Order = 3, Chance = 15.0, Color = Color3.fromRGB(64, 156, 255), Glow = false },
-	{ Name = "Epic", Order = 4, Chance = 7.0, Color = Color3.fromRGB(178, 86, 255), Glow = true },
-	{ Name = "Legendary", Order = 5, Chance = 2.5, Color = Color3.fromRGB(255, 184, 48), Glow = true },
-	{ Name = "Mythic", Order = 6, Chance = 0.45, Color = Color3.fromRGB(255, 74, 116), Glow = true },
-	{ Name = "Secret", Order = 7, Chance = 0.05, Color = Color3.fromRGB(36, 240, 230), Glow = true },
-} :: { RarityInfo }
-
-RarityConfig.ByName = {} :: { [string]: RarityInfo }
-
-local totalChance = 0
-for _, info in ipairs(RarityConfig.Ordered) do
-	RarityConfig.ByName[info.Name] = info
-	totalChance += info.Chance
+RarityConfig.ByName = {} :: { [string]: any }
+local totalWeight = 0
+for i, r in ipairs(RarityConfig.Ordered) do
+	(r :: any).Order = i
+	totalWeight += r.Weight
+	RarityConfig.ByName[r.Name] = r
 end
 
--- Self-check: ensure total probability equals 100%
-assert(math.abs(totalChance - 100) < 1e-6, string.format("[RarityConfig] Total chance must equal 100%%, got %.4f%%", totalChance))
-
-local rng = Random.new()
-
-function RarityConfig.RollRarity(): RarityInfo
-	local roll = rng:NextNumber(0, 100)
-	local cumulative = 0
-	for _, info in ipairs(RarityConfig.Ordered) do
-		cumulative += info.Chance
-		if roll <= cumulative then
-			return info
+function RarityConfig.RollRarity()
+	local roll = math.random() * totalWeight
+	local acc = 0
+	for _, r in ipairs(RarityConfig.Ordered) do
+		acc += r.Weight
+		if roll <= acc then
+			return r
 		end
 	end
 	return RarityConfig.Ordered[1]
