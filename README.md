@@ -1,6 +1,6 @@
-# Office Rolling Simulator (Roblox)
+# 100 Floors Office Tycoon (Roblox)
 
-A Roblox Simulator game built in Luau where players roll for employees across 7 rarities, assign them to expandable office floors, earn AFK and offline income, and progress through upgrades and rebirths.
+A Roblox Office Tycoon & Rolling Simulator game built in Luau where players build and expand a multi-floor office tower up to 100 floors, roll and hire employees across 7 rarities, earn AFK and offline income, and compete on global leaderboards.
 
 ## Project Structure
 
@@ -8,39 +8,44 @@ A Roblox Simulator game built in Luau where players roll for employees across 7 
 src/
 ├── ReplicatedStorage/
 │   └── Shared/
-│       └── GameConfig.luau
+│       ├── GameConfig.luau
+│       ├── RarityConfig.luau
+│       ├── FloorConfig.luau
+│       ├── EmployeeDatabase.luau
+│       └── EmployeeRigBuilder.luau
 ├── ServerScriptService/
-│   ├── Services/
-│   │   ├── DataManager.luau
-│   │   └── CurrencyService.luau
-│   └── ServerMain.server.luau
+│   ├── ServerMain.server.luau
+│   ├── DayNightCycle.server.luau
+│   └── Services/
+│       ├── DataManager.luau
+│       ├── CurrencyService.luau
+│       ├── RollingService.luau
+│       ├── BuildingService.luau
+│       ├── IncomeService.luau
+│       ├── OfflineIncomeService.luau
+│       ├── PlotService.luau
+│       ├── MapGenerationService.luau
+│       ├── TycoonService.luau
+│       ├── RetentionService.luau
+│       └── LeaderboardService.luau
 └── StarterPlayer/
     └── StarterPlayerScripts/
-        └── ClientMain.client.luau
+        ├── ClientMain.client.luau
+        ├── WorkDeskClient.client.luau
+        ├── RollAnimationClient.client.luau
+        ├── TycoonHireClient.client.luau
+        ├── ElevatorAndSettingsClient.client.luau
+        ├── BuyPadGuideClient.client.luau
+        ├── WorldCollectiblesClient.client.luau
+        ├── RetentionAndSocialClient.client.luau
+        └── FeedbackFXClient.client.luau
 ```
 
-## Development Phases
+## Core Features
 
-- **Phase 1: Core Foundation** (Completed & Verified)
-  - Project folder architecture (`ReplicatedStorage`, `ServerScriptService`, `StarterGui`, `StarterPlayer`, `Workspace/Map`) & `default.project.json` for Rojo
-  - `DataManager` with `DataStoreService`, schema reconciliation, auto-save, and `BindToClose`
-  - Server-authoritative `CurrencyService` (`$100` starting cash) & `leaderstats`
-  - Offline earnings calculation
-  - Responsive `RollingSimulatorHUD` & `ClientMain` controller
-  - Starting Office Building (`Workspace/Map/StartingBuilding/Floor_1` with 3 starter workstations) & `PlayerPlaza`
-- **Phase 2: Employee Rolling System** (Completed & Verified)
-  - `RarityConfig` (7 tiers summing to 100%, assert self-checked)
-  - `EmployeeDatabase` (12 employees across 9 professions & 7 rarities)
-  - Server-authoritative `RollingService` (Single Roll, Multi Roll x3, rate limit, GUIDs, Equip/Unequip)
-  - Responsive Roll Bar (Single, x3, Auto Roll), animated Roll Result Overlay, and Employee Inventory Modal (Sort by Rarity/Income, Equip/Unequip)
-- **Phase 3: Building & Floor System** (Completed & Verified)
-  - `FloorConfig` (5 themed floors: Basic Office → Restaurant → Hospital → Technology Company → Research Laboratory, sequential pricing `$0` → `$50,000`)
-  - `BuildingService` (8 non-overlapping multiplayer personal building plots in `Workspace/PlayerBuildings`, vertical floor expansion, stairwell connectors, visual employee placement with duplicate prevention & slot limits, plot release on leave)
-  - Building Overview Modal in `ClientMain` (floor count, next floor price & Buy button, floor selector, Assign/Remove employees)
-- **Phase 4: AFK Income System & Suburban Map Redesign** (Completed & Verified)
-  - `IncomeService` (server-authoritative 1s AFK income loop calculated strictly from employees assigned to unlocked floors, with upgrade/rebirth multiplier hooks)
-  - `OfflineIncomeService` (server-validated offline earnings with cap & duplicate-claim protection)
-  - `PlotService` (8 symmetrical server-owned plots: Plots 1–4 North, Plots 5–8 South, live owner signs, release on leave)
-  - `MapGenerationService` (green suburban tycoon district: central asphalt road with lane markings, sidewalks, street lamps, benches, low-poly trees/bushes/flowers/rocks, 8 individually fenced plots with entrance gates)
-  - `BuildingService` integrated with `PlotService` CFrames & `IncomeService`, plus floating `+$X` income feedback & smooth cash counter in `ClientMain`
-- **Phase 5: Polish & Optimization** (Planned)
+- **Core Foundation & Data Persistence:** Server-authoritative currency (`CurrencyService`), `DataStoreService` auto-save & schema reconciliation (`DataManager`), and `leaderstats`.
+- **Employee Rolling & R15 NPCs:** 7 rarity tiers (`Common` → `Secret`), modular `EmployeeDatabase`, server-side RNG rolling (`RollingService`), animated roll reveals (`RollAnimationClient`), and R15 character building (`EmployeeRigBuilder`).
+- **100-Floor Office Tycoon & Building System:** Personal fenced plots (`PlotService`), modular vertical floor expansion (`BuildingService`, `TycoonService`), interactive work desks, elevator navigation, and buy-pad guidance.
+- **AFK & Offline Income:** 1-second server payout loop (`IncomeService`) and server-validated offline earnings (`OfflineIncomeService`).
+- **Suburban Business District Map:** Green valley with central asphalt road, raised sidewalks, street lamps, benches, low-poly trees, distant green hills, and dynamic day/night cycle (`MapGenerationService`, `DayNightCycle`).
+- **Retention, Collectibles & Social:** World collectibles, daily/retention rewards, global leaderboards, and visual feedback FX (`RetentionService`, `LeaderboardService`, `FeedbackFXClient`).
