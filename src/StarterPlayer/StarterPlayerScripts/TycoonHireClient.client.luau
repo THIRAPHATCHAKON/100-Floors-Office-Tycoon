@@ -250,6 +250,12 @@ local function applyBluePackTheme()
 				btn.BackgroundTransparency = 1
 				local os = btn:FindFirstChildOfClass("UIStroke"); if os then os:Destroy() end
 				local op = btn:FindFirstChildOfClass("UIPadding"); if op then op:Destroy() end
+				-- Remove legacy StarterGui Frame/TextLabel children that overlap CircleBg & CircleLabel
+				for _, child in ipairs(btn:GetChildren()) do
+					if (child:IsA("Frame") and child.Name ~= "CircleBg") or (child:IsA("TextLabel") and child.Name ~= "CircleLabel") then
+						child:Destroy()
+					end
+				end
 				local circle = btn:FindFirstChild("CircleBg") :: Frame?
 				if not circle then
 					circle = Instance.new("Frame")
@@ -260,6 +266,13 @@ local function applyBluePackTheme()
 				end
 				-- Clean circular Roblox-style icon medallion with ZERO black square corners!
 				local badge = btn:FindFirstChild("IconBadge") or circle:FindFirstChild("IconBadge")
+				if not badge and info and info.Icon then
+					local img = Instance.new("ImageLabel")
+					img.Name = "IconBadge"; img.Image = info.Icon
+					img.BackgroundTransparency = 1; img.ScaleType = Enum.ScaleType.Crop
+					img.Parent = circle
+					badge = img
+				end
 				if badge and badge:IsA("GuiObject") then
 					badge.Parent = circle; badge.AnchorPoint = Vector2.new(0.5, 0.5)
 					badge.Position = UDim2.fromScale(0.5, 0.5); badge.Size = UDim2.fromOffset(58, 58)
