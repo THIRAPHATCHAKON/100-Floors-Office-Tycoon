@@ -19,12 +19,14 @@ function OfflineIncomeService.ProcessOfflineEarnings(player: Player): number
 	local profile = DataManager.GetProfile(player)
 	if not profile or typeof(profile.LastSaveTime) ~= "number" or profile.LastSaveTime <= 0 then return 0 end
 	local now = os.time()
-	local elapsed = math.clamp(now - profile.LastSaveTime, 0, GameConfig.OFFLINE_EARNINGS_CAP_SECONDS)
+	local capSeconds = GameConfig.OFFLINE_EARNINGS_CAP_SECONDS or (8 * 3600)
+	local offlineRate = GameConfig.OFFLINE_EARNINGS_RATE or 0.5
+	local elapsed = math.clamp(now - profile.LastSaveTime, 0, capSeconds)
 	profile.LastSaveTime = now
 	if elapsed < MIN_OFFLINE_SECONDS then return 0 end
 	local summary = IncomeService.CalculateProfileSummary(profile)
 	if summary.IncomePerSecond <= 0 then return 0 end
-	local earned = math.floor(elapsed * summary.IncomePerSecond * GameConfig.OFFLINE_EARNINGS_RATE)
+	local earned = math.floor(elapsed * summary.IncomePerSecond * offlineRate)
 	if earned <= 0 then return 0 end
 	CurrencyService.AddCash(player, earned, "OfflineEarnings")
 	local mins = math.floor(elapsed / 60)

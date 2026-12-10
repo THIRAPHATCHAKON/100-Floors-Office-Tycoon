@@ -417,25 +417,13 @@ local function spawnSeatedEmployee(parent: Instance, empId: string, floorNum: nu
 	task.spawn(function()
 		task.wait(0.1)
 		if not npc.Parent then return end
-		local leftS: Motor6D?, rightS: Motor6D?, baseL: CFrame?, baseR: CFrame? = nil, nil, nil, nil
 		for _, d in ipairs(npc:GetDescendants()) do
 			if d:IsA("Motor6D") and poseAngles[d.Name] then
 				d.C0 = d.C0 * poseAngles[d.Name]
-				if d.Name == "LeftShoulder" then leftS = d; baseL = d.C0
-				elseif d.Name == "RightShoulder" then rightS = d; baseR = d.C0 end
 			end
 		end
-		if leftS and rightS and baseL and baseR then
-			local t = (floorNum * 7 + slot) * 1.3
-			while npc.Parent and leftS.Parent and rightS.Parent do
-				t += 0.08
-				local sL = math.sin(t * 7) * math.rad(14)
-				local sR = math.sin(t * 7 + math.pi) * math.rad(14)
-				leftS.C0 = baseL * CFrame.Angles(sL, 0, 0)
-				rightS.C0 = baseR * CFrame.Angles(sR, 0, 0)
-				task.wait(0.05)
-			end
-		end
+		-- Tag for distance-culled client-side typing animation (eliminates per-NPC server replication lag!)
+		game:GetService("CollectionService"):AddTag(npc, "TypingNPC")
 	end)
 
 	local head = npc:FindFirstChild("Head") :: BasePart?

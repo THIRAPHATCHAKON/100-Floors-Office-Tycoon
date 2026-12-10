@@ -59,8 +59,15 @@ if localPlayer.Character then task.spawn(bindCharacter, localPlayer.Character) e
 localPlayer.CharacterAdded:Connect(bindCharacter)
 
 local tycoonName = "Tycoon_" .. tostring(localPlayer.UserId)
+local lastScan = 0
 
 RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	if (now - lastScan) < 0.25 then
+		return
+	end
+	lastScan = now
+
 	local char = localPlayer.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not hrp or not playerAtt or not playerAtt.Parent then

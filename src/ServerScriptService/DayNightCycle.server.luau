@@ -31,10 +31,15 @@ local function smoothBlend(t: number): (number, Color3)
 	end
 end
 
-RunService.Heartbeat:Connect(function(dt: number)
-	clockTime = (clockTime + (24 / CYCLE_DURATION_SEC) * dt) % 24
-	Lighting.ClockTime = clockTime
-	local br, amb = smoothBlend(clockTime)
-	Lighting.Brightness = br
-	Lighting.OutdoorAmbient = amb
+-- Throttled to 0.5s intervals (instead of 60Hz Heartbeat) to avoid 60x/s Lighting replication & shadow rebuilds
+local STEP_SEC = 0.5
+task.spawn(function()
+	while true do
+		task.wait(STEP_SEC)
+		clockTime = (clockTime + (24 / CYCLE_DURATION_SEC) * STEP_SEC) % 24
+		Lighting.ClockTime = clockTime
+		local br, amb = smoothBlend(clockTime)
+		Lighting.Brightness = br
+		Lighting.OutdoorAmbient = amb
+	end
 end)

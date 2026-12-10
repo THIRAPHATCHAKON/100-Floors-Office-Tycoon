@@ -257,20 +257,8 @@ local function spawnVisualEmployee(floorModel: Model, emp: any, slotIndex: numbe
 	npc:PivotTo(deskCF * CFrame.new(0, 2.55, 2.65))
 	npc.Parent = floorModel
 
-	-- Gentle alternating typing hand animation while working at the desk
-	if leftShoulder and rightShoulder and baseLeftC0 and baseRightC0 then
-		task.spawn(function()
-			local t = slotIndex * 1.3
-			while npc.Parent and leftShoulder.Parent and rightShoulder.Parent do
-				t += 0.08
-				local swingL = math.sin(t * 7) * math.rad(14)
-				local swingR = math.sin(t * 7 + math.pi) * math.rad(14)
-				leftShoulder.C0 = baseLeftC0 * CFrame.Angles(swingL, 0, 0)
-				rightShoulder.C0 = baseRightC0 * CFrame.Angles(swingR, 0, 0)
-				task.wait(0.05)
-			end
-		end)
-	end
+	-- Tag for distance-culled client-side typing animation (zero server CFrame replication!)
+	game:GetService("CollectionService"):AddTag(npc, "TypingNPC")
 
 	local head = npc:FindFirstChild("Head") :: BasePart?
 	if head then

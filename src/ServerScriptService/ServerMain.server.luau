@@ -44,8 +44,35 @@ local UsePotion = getOrCreateRemote("UsePotion")
 local ClaimWorldPickup = getOrCreateRemote("ClaimWorldPickup")
 local PurchasePermBuff = getOrCreateRemote("PurchasePermBuff")
 local MarketplaceService = game:GetService("MarketplaceService")
+local CollectionService = game:GetService("CollectionService")
+local RetentionService = require(Services:WaitForChild("RetentionService"))
+local LeaderboardService = require(Services:WaitForChild("LeaderboardService"))
+local RetentionSync = getOrCreateRemote("RetentionSync")
+local RetentionAction = getOrCreateRemote("RetentionAction")
+local PlayFeedbackFX = getOrCreateRemote("PlayFeedbackFX")
+
 local lastPickupClaim: { [Player]: number } = {}
 local lastWorkClick: { [Player]: number } = {}
+local actionCooldowns: { [Player]: { [string]: number } } = {}
+
+local function allowAction(player: Player, actionKey: string, cooldown: number): boolean
+	local now = os.clock()
+	local map = actionCooldowns[player]
+	if not map then
+		map = {}
+		actionCooldowns[player] = map
+	end
+	if map[actionKey] and (now - map[actionKey]) < cooldown then
+		return false
+	end
+	map[actionKey] = now
+	return true
+end
+
+local function pushRetention(player: Player)
+	local st = RetentionService.GetState(player)
+	if st then RetentionSync:FireClient(player, st) end
+end
 
 MapGenerationService.GenerateMap()
 
@@ -103,23 +130,8 @@ task.spawn(function()
 		faceDecal.Name = "face"; faceDecal.Face = Enum.NormalId.Front; faceDecal.Texture = "rbxassetid://586643388"; faceDecal.Parent = headObj
 	end
 
-	-- Friendly gentle waving right arm animation!
-	task.spawn(function()
-		task.wait(0.2)
-		local rS: Motor6D? = nil
-		for _, d in ipairs(npc:GetDescendants()) do
-			if d:IsA("Motor6D") and d.Name == "RightShoulder" then rS = d; break end
-		end
-		if rS then
-			local baseC0 = rS.C0
-			local t = 0
-			while npc.Parent and rS.Parent do
-				t += 0.08
-				rS.C0 = baseC0 * CFrame.Angles(0, 0, math.rad(135) + math.sin(t * 4) * math.rad(16))
-				task.wait(0.05)
-			end
-		end
-	end)
+	-- Tag for distance-culled client-side waving animation (zero server CFrame replication!)
+	CollectionService:AddTag(npc, "WavingNPC")
 
 	local head = npc:FindFirstChild("Head")
 	if head then
@@ -226,6 +238,9 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	lastPickupClaim[player] = nil
+	lastWorkClick[player] = nil
+	actionCooldowns[player] = nil
 	TycoonService.CleanupPlayer(player)
 	RollingService.CleanupPlayer(player)
 	OfflineIncomeService.CleanupPlayer(player)
@@ -247,18 +262,29 @@ RequestAssignEmployee.OnServerEvent:Connect(function(player: Player, floorIndex:
 RequestRemoveEmployee.OnServerEvent:Connect(function(player: Player, floorIndex: any, employeeUid: any) BuildingService.HandleRemoveEmployee(player, floorIndex, employeeUid) end)
 
 HireEmployee.OnServerEvent:Connect(function(player: Player, floorNum: any, deskSlot: any, empId: any)
-	TycoonService.HandleHireEmployee(player, floorNum, deskSlot, empId)
+	if not allowAction(player, "HireEmployee", 0.35) then return end
+	local ok = TycoonService.HandleHireEmployee(player, floorNum, deskSlot, empId)
+	if ok ~= false then
+		RetentionService.IncrementStat(player, "Hires", 1)
+		PlayFeedbackFX:FireClient(player, "Hire")
+		pushRetention(player)
+	end
 end)
 
 ElevatorTeleport.OnServerEvent:Connect(function(player: Player, floorNum: any)
+	if not allowAction(player, "Elevator", 0.5) then return end
 	TycoonService.HandleElevatorTeleport(player, floorNum)
 end)
 
 BuyUpgrade.OnServerEvent:Connect(function(player: Player, upgradeId: any)
+	if not allowAction(player, "BuyUpgrade", 0.25) then return end
 	if typeof(upgradeId) ~= "string" then return end
 	local ok, msg = CurrencyService.BuyUpgrade(player, upgradeId)
 	NotifyPlayer:FireClient(player, msg, if ok then "Success" else "Error")
 	if ok then
+		RetentionService.IncrementStat(player, "UpgradesBought", 1)
+		PlayFeedbackFX:FireClient(player, "Buy")
+		pushRetention(player)
 		if upgradeId == "IncomeMult" then
 			TycoonService.RecalculateIncome(player)
 		elseif upgradeId == "WalkSpeed" and player.Character then
@@ -268,6 +294,7 @@ BuyUpgrade.OnServerEvent:Connect(function(player: Player, upgradeId: any)
 end)
 
 UsePotion.OnServerEvent:Connect(function(player: Player, potionId: any)
+	if not allowAction(player, "UsePotion", 0.4) then return end
 	if typeof(potionId) ~= "string" then return end
 	local ok, msg = CurrencyService.UsePotion(player, potionId)
 	NotifyPlayer:FireClient(player, msg, if ok then "Success" else "Error")
@@ -278,8 +305,10 @@ UsePotion.OnServerEvent:Connect(function(player: Player, potionId: any)
 end)
 
 ClaimWorldPickup.OnServerEvent:Connect(function(player: Player, kind: any)
+	-- Strict whitelist + 10s server cooldown to prevent RemoteEvent pickup farming exploits
+	if kind ~= "Potion" and kind ~= "Gem" and kind ~= "Cash" then return end
 	local now = os.clock()
-	if lastPickupClaim[player] and (now - lastPickupClaim[player]) < 2.0 then return end
+	if lastPickupClaim[player] and (now - lastPickupClaim[player]) < 10.0 then return end
 	lastPickupClaim[player] = now
 	local profile = DataManager.GetProfile(player)
 	if not profile then return end
@@ -308,6 +337,9 @@ ClaimWorldPickup.OnServerEvent:Connect(function(player: Player, kind: any)
 		CurrencyService.AddCash(player, cashBonus, "WorldPickup")
 		NotifyPlayer:FireClient(player, "Found Cash Drop +" .. require(ReplicatedStorage.Shared.GameConfig).FormatCash(cashBonus) .. "!", "Success")
 	end
+	RetentionService.IncrementStat(player, "Pickups", 1)
+	PlayFeedbackFX:FireClient(player, "Pickup")
+	pushRetention(player)
 end)
 
 PurchasePermBuff.OnServerEvent:Connect(function(player: Player, buffKey: any)
@@ -370,13 +402,16 @@ task.spawn(function()
 end)
 
 RequestRebirth.OnServerEvent:Connect(function(player: Player)
+	if not allowAction(player, "Rebirth", 1.5) then return end
 	local ok, msg = CurrencyService.DoRebirth(player)
 	NotifyPlayer:FireClient(player, msg, if ok then "Success" else "Error")
 	if ok then
+		PlayFeedbackFX:FireClient(player, "Rebirth")
 		TycoonService.ResetForRebirth(player)
 		if player.Character then
 			teleportToOwnPlot(player, player.Character)
 		end
+		task.delay(0.5, function() pushRetention(player) end)
 	end
 end)
 
@@ -407,18 +442,7 @@ print("[RollingSimulator] 50-Floor Tycoon Server initialized (Gems + Rebirth + U
 -- ============================================================================
 -- RETENTION (Playtime Gifts, Daily, Offline Earnings, Quests, Visit) + LEADERBOARDS + FX
 -- ============================================================================
-local RetentionService = require(Services:WaitForChild("RetentionService"))
-local LeaderboardService = require(Services:WaitForChild("LeaderboardService"))
-local RetentionSync = getOrCreateRemote("RetentionSync")
-local RetentionAction = getOrCreateRemote("RetentionAction")
-local PlayFeedbackFX = getOrCreateRemote("PlayFeedbackFX")
-
 LeaderboardService.Start()
-
-local function pushRetention(player: Player)
-	local st = RetentionService.GetState(player)
-	if st then RetentionSync:FireClient(player, st) end
-end
 
 Players.PlayerAdded:Connect(function(player: Player)
 	task.spawn(function()
@@ -436,6 +460,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 end)
 
 RetentionAction.OnServerEvent:Connect(function(player: Player, action: any, arg: any)
+	if not allowAction(player, "RetentionAction", 0.4) then return end
 	if action == "ClaimPlaytime" and type(arg) == "number" then
 		local ok, msg = RetentionService.ClaimPlaytimeGift(player, arg)
 		NotifyPlayer:FireClient(player, msg, if ok then "Success" else "Error")
@@ -459,25 +484,4 @@ RetentionAction.OnServerEvent:Connect(function(player: Player, action: any, arg:
 		local ok, msg = RetentionService.VisitPlayerTower(player, arg)
 		NotifyPlayer:FireClient(player, msg, if ok then "Success" else "Error")
 	end
-end)
-
--- Track Pickups, Hires, Upgrades, Rebirths for Quests & SFX!
-ClaimWorldPickup.OnServerEvent:Connect(function(player: Player)
-	RetentionService.IncrementStat(player, "Pickups", 1)
-	PlayFeedbackFX:FireClient(player, "Pickup")
-	pushRetention(player)
-end)
-HireEmployee.OnServerEvent:Connect(function(player: Player)
-	RetentionService.IncrementStat(player, "Hires", 1)
-	PlayFeedbackFX:FireClient(player, "Hire")
-	pushRetention(player)
-end)
-BuyUpgrade.OnServerEvent:Connect(function(player: Player)
-	RetentionService.IncrementStat(player, "UpgradesBought", 1)
-	PlayFeedbackFX:FireClient(player, "Buy")
-	pushRetention(player)
-end)
-RequestRebirth.OnServerEvent:Connect(function(player: Player)
-	PlayFeedbackFX:FireClient(player, "Rebirth")
-	task.delay(0.5, function() pushRetention(player) end)
 end)
