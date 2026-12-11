@@ -72,7 +72,7 @@ function LeaderboardService.RefreshAll()
 	local cashList = getBoardGui("Board_TopCash")
 	if cashList then renderRows(cashList, liveCash, Color3.fromRGB(28, 146, 74)) end
 	local floorList = getBoardGui("Board_TopFloors")
-	if floorList then renderRows(floorList, liveFloors, Color3.fromRGB(38, 122, 206)) end
+	if floorList then renderRows(floorList, liveReb, Color3.fromRGB(38, 122, 206)) end
 	local rebList = getBoardGui("Board_TopRebirths")
 	if rebList then renderRows(rebList, liveReb, Color3.fromRGB(168, 72, 224)) end
 end
