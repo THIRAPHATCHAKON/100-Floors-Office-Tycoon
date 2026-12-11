@@ -597,7 +597,7 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?, skipTerrain: b
 	makePart({ Name = "PlazaBase", Size = Vector3.new(66, 0.7, 22), CFrame = CFrame.new(plazaCenter + Vector3.new(0, 0.35, 0)), Color = Color3.fromRGB(238, 232, 220), Material = Enum.Material.Concrete, Parent = lbPlaza })
 	local boards = {
 		{ Name = "Board_TopCash",     Title = "TOP CASH",     X = -21, Col = Color3.fromRGB(46, 198, 92) },
-		{ Name = "Board_TopFloors",   Title = "TOP FLOORS",   X = 0,   Col = Color3.fromRGB(52, 152, 232) },
+		{ Name = "Board_TopFloors",   Title = "TOP REBIRTHS", X = 0,   Col = Color3.fromRGB(52, 152, 232) },
 		{ Name = "Board_TopRebirths", Title = "TOP REBIRTHS", X = 21,  Col = Color3.fromRGB(168, 76, 238) },
 	}
 	for _, b in ipairs(boards) do
