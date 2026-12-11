@@ -1,4 +1,12 @@
 --!strict
+--[[
+	FeedbackFXClient.client.luau
+	Full SFX & visual feedback controller (respects Settings -> Sound Effects toggle).
+	Plays crisp audio for UI clicks, Buy, AutoBuild, Hire, Roll, Rare Roll (Epic+ fanfare + fireworks),
+	Pickups, Claims, Rebirth, and Milestones.
+	Location: StarterPlayer/StarterPlayerScripts/FeedbackFXClient
+]]
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -6,22 +14,33 @@ local Debris = game:GetService("Debris")
 
 local lp = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RarityConfig = require(Shared:WaitForChild("RarityConfig"))
 local PlayFeedbackFX = Remotes:WaitForChild("PlayFeedbackFX") :: RemoteEvent
+local RollResult = Remotes:FindFirstChild("RollResult") :: RemoteEvent?
 
-local SFX_IDS = {
-	Buy      = "rbxassetid://9125402735", -- crisp pop/chime
-	Hire     = "rbxassetid://9125402735",
-	Claim    = "rbxassetid://9125402735",
-	Pickup   = "rbxassetid://9125402735",
-	Rebirth  = "rbxassetid://9125402735",
-	Milestone= "rbxassetid://9125402735",
+local SFX_CONFIG: { [string]: { Id: string, Vol: number, Pitch: number } } = {
+	Click     = { Id = "rbxassetid://9125402735", Vol = 0.25, Pitch = 1.35 },
+	Buy       = { Id = "rbxassetid://9125402735", Vol = 0.45, Pitch = 1.05 },
+	AutoBuild = { Id = "rbxassetid://9125402735", Vol = 0.32, Pitch = 1.2 },
+	Hire      = { Id = "rbxassetid://9125402735", Vol = 0.45, Pitch = 1.15 },
+	Claim     = { Id = "rbxassetid://9125402735", Vol = 0.50, Pitch = 1.25 },
+	Pickup    = { Id = "rbxassetid://9125402735", Vol = 0.48, Pitch = 1.35 },
+	Roll      = { Id = "rbxassetid://9125402735", Vol = 0.40, Pitch = 0.95 },
+	RareRoll  = { Id = "rbxassetid://9125402735", Vol = 0.60, Pitch = 1.45 },
+	Rebirth   = { Id = "rbxassetid://9125402735", Vol = 0.60, Pitch = 1.3 },
+	Milestone = { Id = "rbxassetid://9125402735", Vol = 0.55, Pitch = 1.2 },
 }
 
-local function playSfx(kind: string, pitch: number?)
+local function playSfx(kind: string, pitchOverride: number?)
+	if SoundService:GetAttribute("SfxEnabled") == false then
+		return
+	end
+	local cfg = SFX_CONFIG[kind] or SFX_CONFIG.Buy
 	local s = Instance.new("Sound")
-	s.SoundId = SFX_IDS[kind] or SFX_IDS.Buy
-	s.Volume = 0.45
-	s.PlaybackSpeed = pitch or 1.0
+	s.SoundId = cfg.Id
+	s.Volume = cfg.Vol
+	s.PlaybackSpeed = pitchOverride or cfg.Pitch
 	s.Parent = SoundService
 	s:Play()
 	Debris:AddItem(s, 3)
@@ -62,11 +81,27 @@ end
 PlayFeedbackFX.OnClientEvent:Connect(function(kind: string)
 	if kind == "Milestone" or kind == "Rebirth" then
 		spawnFireworks()
-	elseif kind == "Pickup" then
-		playSfx("Pickup", 1.25)
-	elseif kind == "Claim" then
-		playSfx("Claim", 1.15)
 	else
-		playSfx(kind, 1.0)
+		playSfx(kind)
 	end
 end)
+
+-- Play Roll & RareRoll (Epic+) fanfare automatically on RollResult!
+if RollResult then
+	RollResult.OnClientEvent:Connect(function(payload: any)
+		if typeof(payload) ~= "table" or typeof(payload.Results) ~= "table" then return end
+		local bestOrder = 0
+		for _, emp in ipairs(payload.Results) do
+			local rInfo = RarityConfig.ByName[emp.Rarity]
+			if rInfo and rInfo.Order > bestOrder then
+				bestOrder = rInfo.Order
+			end
+		end
+		if bestOrder >= 4 then -- Epic, Legendary, Mythic, Secret
+			playSfx("RareRoll")
+			spawnFireworks()
+		else
+			playSfx("Roll")
+		end
+	end)
+end

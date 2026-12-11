@@ -50,6 +50,7 @@ local LeaderboardService = require(Services:WaitForChild("LeaderboardService"))
 local RetentionSync = getOrCreateRemote("RetentionSync")
 local RetentionAction = getOrCreateRemote("RetentionAction")
 local PlayFeedbackFX = getOrCreateRemote("PlayFeedbackFX")
+local RequestAutoAction = getOrCreateRemote("RequestAutoAction")
 
 local lastPickupClaim: { [Player]: number } = {}
 local lastWorkClick: { [Player]: number } = {}
@@ -413,6 +414,22 @@ RequestRebirth.OnServerEvent:Connect(function(player: Player)
 			teleportToOwnPlot(player, player.Character)
 		end
 		task.delay(0.5, function() pushRetention(player) end)
+	end
+end)
+
+RequestAutoAction.OnServerEvent:Connect(function(player: Player, mode: any)
+	if mode == "AutoBuild" then
+		if not allowAction(player, "AutoBuild", 0.7) then return end
+		if TycoonService.HandleAutoBuyNext(player) then
+			PlayFeedbackFX:FireClient(player, "AutoBuild")
+		end
+	elseif mode == "AutoHireBest" then
+		if not allowAction(player, "AutoHireBest", 0.9) then return end
+		if TycoonService.HandleAutoHireBest(player) then
+			RetentionService.IncrementStat(player, "Hires", 1)
+			PlayFeedbackFX:FireClient(player, "Hire")
+			pushRetention(player)
+		end
 	end
 end)
 

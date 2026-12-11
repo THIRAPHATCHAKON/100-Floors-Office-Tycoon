@@ -303,7 +303,10 @@ addToggleRow("Chill Lo-Fi Music", true, function(on)
 	end
 end)
 addToggleRow("Global Shadows", Lighting.GlobalShadows, function(on) Lighting.GlobalShadows = on end)
-addToggleRow("Sound Effects", true, function(_on) end)
+SoundService:SetAttribute("SfxEnabled", true)
+addToggleRow("Sound Effects", true, function(on)
+	SoundService:SetAttribute("SfxEnabled", on)
+end)
 
 local sideNav = hud:WaitForChild("SideNav")
 local setBtn = sideNav:FindFirstChild("SettingsBtn")

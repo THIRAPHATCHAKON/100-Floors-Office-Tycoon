@@ -217,6 +217,8 @@ local function syncToClient(player: Player)
 	})
 end
 
+local activeBuyPads: { [Player]: { [Model]: { Cost: number, Label: string, TryBuy: () -> boolean } } } = {}
+
 local function createBuyPad(parent: Instance, padCF: CFrame, labelText: string, cost: number, owner: Player, onBought: () -> ())
 	local padModel = Instance.new("Model")
 	padModel.Name = "BuyPad_" .. labelText
@@ -265,6 +267,32 @@ local function createBuyPad(parent: Instance, padCF: CFrame, labelText: string, 
 	local s = Instance.new("UIStroke"); s.Color = Color3.fromRGB(116, 255, 162); s.Thickness = 1.5; s.Transparency = 0.25; s.Parent = lbl
 
 	local bought = false
+	local function tryPurchase(silentIfBroke: boolean?): boolean
+		if bought or not padModel.Parent then return false end
+		if cost > 0 then
+			if not CurrencyService.CanAfford(owner, cost) then
+				if not silentIfBroke then
+					NotifyPlayer:FireClient(owner, "Need " .. GameConfig.FormatCash(cost) .. " for " .. labelText, "Error")
+				end
+				return false
+			end
+			if not CurrencyService.SpendCash(owner, cost, "TycoonBuy_" .. labelText) then return false end
+		end
+		bought = true
+		if activeBuyPads[owner] then activeBuyPads[owner][padModel] = nil end
+		padModel:Destroy()
+		onBought()
+		NotifyPlayer:FireClient(owner, "Built " .. labelText .. "!", "Success")
+		syncToClient(owner)
+		return true
+	end
+
+	if not activeBuyPads[owner] then activeBuyPads[owner] = {} end
+	activeBuyPads[owner][padModel] = { Cost = cost, Label = labelText, TryBuy = function() return tryPurchase(true) end }
+	padModel.Destroying:Connect(function()
+		if activeBuyPads[owner] then activeBuyPads[owner][padModel] = nil end
+	end)
+
 	pad.Touched:Connect(function(hit: BasePart)
 		if bought then return end
 		local char = hit.Parent
@@ -274,19 +302,7 @@ local function createBuyPad(parent: Instance, padCF: CFrame, labelText: string, 
 		local now = os.clock()
 		if padDebounce[owner] and (now - padDebounce[owner]) < 0.6 then return end
 		padDebounce[owner] = now
-
-		if cost > 0 then
-			if not CurrencyService.CanAfford(owner, cost) then
-				NotifyPlayer:FireClient(owner, "Need " .. GameConfig.FormatCash(cost) .. " for " .. labelText, "Error")
-				return
-			end
-			if not CurrencyService.SpendCash(owner, cost, "TycoonBuy_" .. labelText) then return end
-		end
-		bought = true
-		padModel:Destroy()
-		onBought()
-		NotifyPlayer:FireClient(owner, "Built " .. labelText .. "!", "Success")
-		syncToClient(owner)
+		tryPurchase(false)
 	end)
 end
 
@@ -1031,7 +1047,59 @@ function TycoonService.StartGemDropLoop()
 	end)
 end
 
+function TycoonService.HandleAutoBuyNext(player: Player): boolean
+	local pads = activeBuyPads[player]
+	if not pads then return false end
+	local bestEntry: { Cost: number, Label: string, TryBuy: () -> boolean }? = nil
+	for padModel, info in pairs(pads) do
+		if not padModel.Parent then
+			pads[padModel] = nil
+		elseif info.Cost == 0 or CurrencyService.CanAfford(player, info.Cost) then
+			if not bestEntry or info.Cost < bestEntry.Cost then
+				bestEntry = info
+			end
+		end
+	end
+	if bestEntry then
+		return bestEntry.TryBuy()
+	end
+	return false
+end
+
+function TycoonService.HandleAutoHireBest(player: Player): boolean
+	local st = playerStates[player]
+	if not st or not st.OfficeBuilt then return false end
+	for f = 1, st.MaxFloor do
+		local desks = st.FloorDesksBuilt[f]
+		local emps = st.FloorEmployees[f]
+		if desks and emps then
+			for s, built in pairs(desks) do
+				if built and not emps[s] then
+					-- Pick highest-income affordable employee for this floor
+					local bestEmp: any = nil
+					for _, entry in ipairs(EmployeeDatabase.Ordered) do
+						if not entry.Hireable or st.MaxFloor < entry.UnlockFloor then continue end
+						if entry.Id == "CEO" and f ~= GameConfig.MAX_FLOORS then continue end
+						if f == GameConfig.MAX_FLOORS and entry.Id ~= "CEO" then continue end
+						if not CurrencyService.CanAfford(player, entry.HireCost) then continue end
+						if entry.GemCost > 0 and not CurrencyService.CanAffordGems(player, entry.GemCost) then continue end
+						if not bestEmp or entry.BaseIncome > bestEmp.BaseIncome then
+							bestEmp = entry
+						end
+					end
+					if bestEmp then
+						TycoonService.HandleHireEmployee(player, f, s, bestEmp.Id)
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
 function TycoonService.CleanupPlayer(player: Player)
+	activeBuyPads[player] = nil
 	local st = playerStates[player]
 	if st and st.RootModel then st.RootModel:Destroy() end
 	playerStates[player] = nil
