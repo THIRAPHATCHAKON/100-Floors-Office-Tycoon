@@ -417,7 +417,13 @@ RequestRebirth.OnServerEvent:Connect(function(player: Player)
 	end
 end)
 
+local AUTO_ASSIST_MIN_REBIRTHS = 8
 RequestAutoAction.OnServerEvent:Connect(function(player: Player, mode: any)
+	local profile = DataManager.GetProfile(player)
+	if not profile or (profile.Rebirths or 0) < AUTO_ASSIST_MIN_REBIRTHS then
+		NotifyPlayer:FireClient(player, string.format("Unlock Auto Assist at Rebirth %d!", AUTO_ASSIST_MIN_REBIRTHS), "Error")
+		return
+	end
 	if mode == "AutoBuild" then
 		if not allowAction(player, "AutoBuild", 0.7) then return end
 		if TycoonService.HandleAutoBuyNext(player) then

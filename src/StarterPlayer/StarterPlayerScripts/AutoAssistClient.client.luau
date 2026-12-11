@@ -1,7 +1,7 @@
 --!strict
 --[[
 	AutoAssistClient.client.luau
-	Compact bottom-right Auto-Build & Auto-Hire Best toggles for late-game (up to Floor 100).
+	Compact bottom-right Auto-Build & Auto-Hire Best toggles (unlocked at Rebirth 8).
 	Location: StarterPlayer/StarterPlayerScripts/AutoAssistClient
 ]]
 
@@ -9,10 +9,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
+local MIN_REBIRTHS = 8
+
 local lp = Players.LocalPlayer
 local playerGui = lp:WaitForChild("PlayerGui")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RequestAutoAction = Remotes:WaitForChild("RequestAutoAction") :: RemoteEvent
+local SyncPlayerData = Remotes:WaitForChild("SyncPlayerData") :: RemoteEvent
+local CurrencyUpdated = Remotes:WaitForChild("CurrencyUpdated") :: RemoteEvent
 
 local hud = playerGui:WaitForChild("RollingSimulatorHUD") :: ScreenGui
 
@@ -20,7 +24,7 @@ local dock = Instance.new("Frame")
 dock.Name = "AutoAssistDock"
 dock.AnchorPoint = Vector2.new(1, 1)
 dock.Position = UDim2.new(1, -16, 1, -18)
-dock.Size = UDim2.fromOffset(156, 86)
+dock.Size = UDim2.fromOffset(172, 86)
 dock.BackgroundTransparency = 1
 dock.ZIndex = 12
 dock.Parent = hud
@@ -32,15 +36,17 @@ layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 layout.Padding = UDim.new(0, 8)
 layout.Parent = dock
 
+local currentRebirths = 0
+local refreshers: { () -> () } = {}
+
 local function makeToggle(name: string, label: string, onColor: Color3, onToggle: (boolean) -> ()): TextButton
 	local btn = Instance.new("TextButton")
 	btn.Name = name
-	btn.Size = UDim2.fromOffset(152, 38)
-	btn.BackgroundColor3 = Color3.fromRGB(54, 62, 78)
+	btn.Size = UDim2.fromOffset(168, 38)
+	btn.BackgroundColor3 = Color3.fromRGB(46, 52, 66)
 	btn.Font = Enum.Font.FredokaOne
-	btn.Text = label .. ": OFF"
 	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.TextSize = 15
+	btn.TextSize = 14
 	btn.AutoButtonColor = false
 	btn.ZIndex = 13
 	btn.Parent = dock
@@ -48,10 +54,31 @@ local function makeToggle(name: string, label: string, onColor: Color3, onToggle
 	local s = Instance.new("UIStroke"); s.Color = Color3.fromRGB(22, 28, 40); s.Thickness = 2.5; s.Parent = btn
 
 	local active = false
+	local function refresh()
+		if currentRebirths < MIN_REBIRTHS then
+			if active then
+				active = false
+				onToggle(false)
+			end
+			btn.Text = string.format("LOCKED %s (Reb %d)", label, MIN_REBIRTHS)
+			btn.BackgroundColor3 = Color3.fromRGB(46, 52, 66)
+			btn.TextColor3 = Color3.fromRGB(185, 194, 210)
+		else
+			btn.Text = label .. (if active then ": ON" else ": OFF")
+			btn.BackgroundColor3 = if active then onColor else Color3.fromRGB(54, 62, 78)
+			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		end
+	end
+	table.insert(refreshers, refresh)
+	refresh()
+
 	btn.Activated:Connect(function()
+		if currentRebirths < MIN_REBIRTHS then
+			RequestAutoAction:FireServer("AutoBuild") -- triggers server toast
+			return
+		end
 		active = not active
-		btn.Text = label .. (if active then ": ON" else ": OFF")
-		btn.BackgroundColor3 = if active then onColor else Color3.fromRGB(54, 62, 78)
+		refresh()
 		if SoundService:GetAttribute("SfxEnabled") ~= false then
 			local click = Instance.new("Sound")
 			click.SoundId = "rbxassetid://9125402735"
@@ -92,3 +119,13 @@ makeToggle("AutoHireBtn", "AUTO HIRE", Color3.fromRGB(52, 152, 240), function(on
 		end)
 	end
 end)
+
+local function updateRebirths(data: any)
+	if typeof(data) == "table" and typeof(data.Rebirths) == "number" then
+		currentRebirths = data.Rebirths
+		for _, fn in ipairs(refreshers) do fn() end
+	end
+end
+
+SyncPlayerData.OnClientEvent:Connect(updateRebirths)
+CurrencyUpdated.OnClientEvent:Connect(updateRebirths)
