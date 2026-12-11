@@ -501,8 +501,8 @@ local function buildCityShop(parent: Instance)
 		npc.Parent = shopModel
 		local head = npc:FindFirstChild("Head")
 		if head then
-			local bb = Instance.new("BillboardGui"); bb.Size = UDim2.new(0, 170, 0, 44); bb.StudsOffset = Vector3.new(0, 2.3, 0); bb.MaxDistance = 75; bb.Parent = head
-			local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.fromScale(1, 1); nLbl.BackgroundColor3 = Color3.fromRGB(36, 178, 234); nLbl.Font = Enum.Font.FredokaOne; nLbl.Text = "Jame\nGem Buff Potions!"; nLbl.TextColor3 = Color3.fromRGB(255, 255, 255); nLbl.TextStrokeColor3 = Color3.fromRGB(22, 34, 52); nLbl.TextStrokeTransparency = 0; nLbl.TextScaled = true; nLbl.Parent = bb
+			local bb = Instance.new("BillboardGui"); bb.Size = UDim2.new(0, 120, 0, 34); bb.StudsOffset = Vector3.new(0, 2.3, 0); bb.MaxDistance = 75; bb.Parent = head
+			local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.fromScale(1, 1); nLbl.BackgroundColor3 = Color3.fromRGB(36, 178, 234); nLbl.Font = Enum.Font.FredokaOne; nLbl.Text = "Jame"; nLbl.TextColor3 = Color3.fromRGB(255, 255, 255); nLbl.TextStrokeColor3 = Color3.fromRGB(22, 34, 52); nLbl.TextStrokeTransparency = 0; nLbl.TextSize = 20; nLbl.Parent = bb
 			local nc = Instance.new("UICorner"); nc.CornerRadius = UDim.new(0, 10); nc.Parent = nLbl
 		end
 	end
