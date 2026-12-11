@@ -313,7 +313,7 @@ local setBtn = sideNav:FindFirstChild("SettingsBtn")
 if setBtn and setBtn:IsA("TextButton") then
 	setBtn.MouseButton1Click:Connect(function()
 		for _, c in ipairs(hud:GetChildren()) do
-			if c:IsA("Frame") and c.Name ~= "TopBar" and c.Name ~= "SideNav" and c.Name ~= "ToastBanner" and c.Name ~= "WorkDeskHint" and c ~= setCard then
+			if c:IsA("Frame") and c ~= setCard and not table.find({ "TopBar", "SideNav", "RightPromoNav", "ToastBanner", "WorkDeskHint", "ActiveBuffsBar", "RetentionDock", "PlaytimeSideBtn", "SpinSkinDock", "AutoAssistDock" }, c.Name) then
 				c.Visible = false
 			end
 		end

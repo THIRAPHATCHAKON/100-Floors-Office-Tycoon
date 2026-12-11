@@ -319,7 +319,7 @@ local function applyBluePackTheme()
 
 	-- Block legacy dark modals permanently
 	for _, fr in ipairs(hud:GetChildren()) do
-		if fr:IsA("Frame") and not table.find({ "TopBar", "SideNav", "RightPromoNav", "ToastBanner", "WorkDeskHint", "TycoonHireModal", "TycoonEmpPickerModal", "TycoonBuildingModal", "TycoonUpgradesModal", "TycoonRebirthModal", "TycoonPotionShopModal", "TycoonPotionBagModal", "TycoonGamepassModal", "ActiveBuffsBar", "HireToast", "ElevatorModal", "CartoonSettingsModal", "RetentionDock", "RetentionGiftsModal", "RetentionQuestsModal", "RetentionVisitModal", "OfflineEarningsModal", "PlaytimeSideBtn", "RetentionPlaytimeModal" }, fr.Name) then
+		if fr:IsA("Frame") and not table.find({ "TopBar", "SideNav", "RightPromoNav", "ToastBanner", "WorkDeskHint", "TycoonHireModal", "TycoonEmpPickerModal", "TycoonBuildingModal", "TycoonUpgradesModal", "TycoonRebirthModal", "TycoonPotionShopModal", "TycoonPotionBagModal", "TycoonGamepassModal", "ActiveBuffsBar", "HireToast", "ElevatorModal", "CartoonSettingsModal", "RetentionDock", "RetentionGiftsModal", "RetentionQuestsModal", "RetentionVisitModal", "OfflineEarningsModal", "PlaytimeSideBtn", "RetentionPlaytimeModal", "SpinSkinDock", "DailySpinModal", "TowerSkinsModal", "AutoAssistDock" }, fr.Name) then
 			fr.Visible = false
 			fr:GetPropertyChangedSignal("Visible"):Connect(function()
 				if fr.Visible then fr.Visible = false end
