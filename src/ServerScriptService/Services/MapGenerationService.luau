@@ -591,28 +591,107 @@ function MapGenerationService.GenerateMap(forceRebuild: boolean?, skipTerrain: b
 	-- 4.5 Iconic City Shop in town center
 	buildCityShop(envFolder)
 	buildCityBuildings(envFolder)
-	-- 3D Global Leaderboard Plaza (next to CityShop, flush with north sidewalk!)
+	-- 3D Global Leaderboard Plaza (Detailed Monument Boards with pedestals, neon trims, canopy, crowns & dark-glass UI)
 	local lbPlaza = Instance.new("Model"); lbPlaza.Name = "GlobalLeaderboards"; lbPlaza.Parent = envFolder
 	local plazaCenter = Vector3.new(-318, 0, -36)
-	makePart({ Name = "PlazaBase", Size = Vector3.new(66, 0.7, 22), CFrame = CFrame.new(plazaCenter + Vector3.new(0, 0.35, 0)), Color = Color3.fromRGB(238, 232, 220), Material = Enum.Material.Concrete, Parent = lbPlaza })
+	makePart({ Name = "PlazaBase", Size = Vector3.new(68, 0.7, 24), CFrame = CFrame.new(plazaCenter + Vector3.new(0, 0.35, 0)), Color = Color3.fromRGB(228, 224, 214), Material = Enum.Material.Marble, Parent = lbPlaza })
+	makePart({ Name = "PlazaTrim", Size = Vector3.new(69.2, 0.45, 25.2), CFrame = CFrame.new(plazaCenter + Vector3.new(0, 0.225, 0)), Color = Color3.fromRGB(72, 78, 92), Material = Enum.Material.Concrete, Parent = lbPlaza })
 	local boards = {
-		{ Name = "Board_TopCash",     Title = "TOP CASH",     X = -21, Col = Color3.fromRGB(46, 198, 92) },
-		{ Name = "Board_TopFloors",   Title = "TOP REBIRTHS", X = 0,   Col = Color3.fromRGB(52, 152, 232) },
-		{ Name = "Board_TopRebirths", Title = "TOP REBIRTHS", X = 21,  Col = Color3.fromRGB(168, 76, 238) },
+		{ Name = "Board_TopCash",     Title = "TOP CASH",     Sub = "RICHEST TYCOONS",  X = -21.5, Col = Color3.fromRGB(46, 204, 102), Accent = Color3.fromRGB(255, 212, 72) },
+		{ Name = "Board_TopFloors",   Title = "TOP REBIRTHS", Sub = "PRESTIGE MASTERS", X = 0,     Col = Color3.fromRGB(48, 158, 245), Accent = Color3.fromRGB(112, 228, 255) },
+		{ Name = "Board_TopRebirths", Title = "TOP GEMS",     Sub = "GEM COLLECTORS",   X = 21.5,  Col = Color3.fromRGB(174, 78, 245), Accent = Color3.fromRGB(255, 132, 224) },
 	}
 	for _, b in ipairs(boards) do
 		local bm = Instance.new("Model"); bm.Name = b.Name; bm.Parent = lbPlaza
 		local bx = plazaCenter.X + b.X
 		local bz = plazaCenter.Z - 4
-		makePart({ Name = "PostL", Size = Vector3.new(1.2, 18.4, 1.2), CFrame = CFrame.new(bx - 9.4, 9.2, bz), Color = Color3.fromRGB(58, 48, 40), Material = Enum.Material.Metal, Parent = bm })
-		makePart({ Name = "PostR", Size = Vector3.new(1.2, 18.4, 1.2), CFrame = CFrame.new(bx + 9.4, 9.2, bz), Color = Color3.fromRGB(58, 48, 40), Material = Enum.Material.Metal, Parent = bm })
-		local panel = makePart({ Name = "Screen", Size = Vector3.new(17.5, 13.5, 1.0), CFrame = CFrame.new(bx, 11.2, bz), Color = Color3.fromRGB(252, 248, 240), Material = Enum.Material.SmoothPlastic, Parent = bm })
-		makePart({ Name = "HeaderBar", Size = Vector3.new(20.0, 2.0, 1.4), CFrame = CFrame.new(bx, 19.2, bz), Color = b.Col, Material = Enum.Material.SmoothPlastic, Parent = bm })
+		local darkMetal = Color3.fromRGB(32, 36, 46)
+		local lightMetal = Color3.fromRGB(64, 72, 88)
 
-		local sg = Instance.new("SurfaceGui"); sg.Face = Enum.NormalId.Back; sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; sg.PixelsPerStud = 32; sg.Parent = panel
-		local title = Instance.new("TextLabel"); title.Size = UDim2.new(1, 0, 0, 56); title.BackgroundColor3 = b.Col; title.Font = Enum.Font.FredokaOne; title.Text = b.Title; title.TextColor3 = Color3.new(1, 1, 1); title.TextSize = 34; title.Parent = sg
-		local lf = Instance.new("ScrollingFrame"); lf.Name = "ListFrame"; lf.Size = UDim2.new(1, -24, 1, -74); lf.Position = UDim2.new(0, 12, 0, 66); lf.BackgroundTransparency = 1; lf.BorderSizePixel = 0; lf.ScrollBarThickness = 4; lf.Parent = sg
-		local lay = Instance.new("UIListLayout"); lay.Padding = UDim.new(0, 6); lay.HorizontalAlignment = Enum.HorizontalAlignment.Center; lay.Parent = lf
+		-- Stepped Marble & Metal Pedestal Base
+		makePart({ Name = "PedestalBottom", Size = Vector3.new(21.4, 1.4, 4.2), CFrame = CFrame.new(bx, 1.4, bz), Color = Color3.fromRGB(48, 54, 66), Material = Enum.Material.Concrete, Parent = bm })
+		makePart({ Name = "PedestalTop", Size = Vector3.new(19.8, 0.7, 3.2), CFrame = CFrame.new(bx, 2.45, bz), Color = Color3.fromRGB(230, 234, 242), Material = Enum.Material.Marble, Parent = bm })
+		makePart({ Name = "PedestalGlow", Size = Vector3.new(19.9, 0.22, 3.35), CFrame = CFrame.new(bx, 2.1, bz), Color = b.Col, Material = Enum.Material.Neon, CanCollide = false, Parent = bm })
+
+		-- Sculpted Metallic Twin Pillars with Base Plinths, Capitals & Glowing Neon Edge Strips
+		for _, side in ipairs({ -1, 1 }) do
+			local px = bx + side * 9.5
+			makePart({ Name = "PillarPlinth", Size = Vector3.new(2.2, 1.8, 2.4), CFrame = CFrame.new(px, 3.6, bz), Color = lightMetal, Material = Enum.Material.Metal, Parent = bm })
+			makePart({ Name = "Post", Size = Vector3.new(1.5, 16.5, 1.8), CFrame = CFrame.new(px, 11.4, bz), Color = darkMetal, Material = Enum.Material.Metal, Parent = bm })
+			makePart({ Name = "PillarCap", Size = Vector3.new(2.1, 0.9, 2.3), CFrame = CFrame.new(px, 19.3, bz), Color = lightMetal, Material = Enum.Material.Metal, Parent = bm })
+			makePart({ Name = "NeonEdge", Size = Vector3.new(0.24, 15.2, 0.24), CFrame = CFrame.new(px - side * 0.78, 11.5, bz + 0.86), Color = b.Col, Material = Enum.Material.Neon, CanCollide = false, Parent = bm })
+		end
+
+		-- Recessed Dark Bezel Frame + Bottom Ledge + Display Panel
+		makePart({ Name = "ScreenBackFrame", Size = Vector3.new(18.6, 14.6, 1.25), CFrame = CFrame.new(bx, 11.6, bz - 0.1), Color = Color3.fromRGB(22, 26, 36), Material = Enum.Material.Metal, Parent = bm })
+		makePart({ Name = "BottomLedge", Size = Vector3.new(19.2, 0.65, 2.2), CFrame = CFrame.new(bx, 4.15, bz + 0.35), Color = lightMetal, Material = Enum.Material.Metal, Parent = bm })
+		local panel = makePart({ Name = "Screen", Size = Vector3.new(17.6, 13.6, 0.35), CFrame = CFrame.new(bx, 11.6, bz + 0.45), Color = Color3.fromRGB(16, 22, 34), Material = Enum.Material.SmoothPlastic, Parent = bm })
+
+		-- Architectural Canopy Header + Glowing Trim + 3D Golden Trophy Emblem on Top
+		makePart({ Name = "HeaderBar", Size = Vector3.new(21.2, 2.2, 2.4), CFrame = CFrame.new(bx, 20.5, bz + 0.15), Color = darkMetal, Material = Enum.Material.Metal, Parent = bm })
+		makePart({ Name = "HeaderAccent", Size = Vector3.new(20.6, 0.45, 2.55), CFrame = CFrame.new(bx, 19.55, bz + 0.2), Color = b.Col, Material = Enum.Material.Neon, CanCollide = false, Parent = bm })
+		makePart({ Name = "CanopyCap", Size = Vector3.new(22.2, 0.6, 3.2), CFrame = CFrame.new(bx, 21.85, bz + 0.4), Color = lightMetal, Material = Enum.Material.Metal, Parent = bm })
+
+		-- 3D Trophy/Crown Centerpiece
+		makePart({ Name = "EmblemBase", Size = Vector3.new(4.4, 0.7, 1.4), CFrame = CFrame.new(bx, 22.45, bz + 0.3), Color = darkMetal, Material = Enum.Material.Metal, Parent = bm })
+		makePart({ Name = "EmblemGlow", Size = Vector3.new(2.2, 2.2, 0.55), CFrame = CFrame.new(bx, 23.7, bz + 0.3) * CFrame.Angles(0, 0, math.rad(45)), Color = b.Accent, Material = Enum.Material.Neon, CanCollide = false, Parent = bm })
+
+		-- Dual Overhead Spotlights shining onto the display
+		for _, sx in ipairs({ -5.5, 5.5 }) do
+			makePart({ Name = "LightArm", Size = Vector3.new(0.35, 0.35, 2.0), CFrame = CFrame.new(bx + sx, 21.1, bz + 1.8), Color = darkMetal, Material = Enum.Material.Metal, Parent = bm })
+			local lamp = makePart({ Name = "SpotBulb", Size = Vector3.new(1.4, 0.35, 0.9), CFrame = CFrame.new(bx + sx, 20.85, bz + 2.65), Color = Color3.fromRGB(255, 246, 214), Material = Enum.Material.Neon, CanCollide = false, Parent = bm })
+			local pt = Instance.new("PointLight"); pt.Brightness = 0.85; pt.Range = 18; pt.Color = Color3.fromRGB(255, 244, 212); pt.Parent = lamp
+		end
+
+		-- Polished Dark-Glass SurfaceGui
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = Enum.NormalId.Back
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 34
+		sg.LightInfluence = 0
+		sg.Brightness = 1.15
+		sg.Parent = panel
+
+		local bgFrame = Instance.new("Frame")
+		bgFrame.Size = UDim2.fromScale(1, 1)
+		bgFrame.BackgroundColor3 = Color3.fromRGB(16, 22, 36)
+		bgFrame.BorderSizePixel = 0
+		bgFrame.Parent = sg
+		local bgGrad = Instance.new("UIGradient")
+		bgGrad.Rotation = 90
+		bgGrad.Color = ColorSequence.new(Color3.fromRGB(24, 34, 54), Color3.fromRGB(12, 16, 26))
+		bgGrad.Parent = bgFrame
+
+		local headerBox = Instance.new("Frame")
+		headerBox.Size = UDim2.new(1, -16, 0, 68)
+		headerBox.Position = UDim2.new(0, 8, 0, 8)
+		headerBox.BackgroundColor3 = b.Col
+		headerBox.Parent = bgFrame
+		local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0, 12); hc.Parent = headerBox
+		local hGrad = Instance.new("UIGradient"); hGrad.Rotation = 90; hGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 215, 230)); hGrad.Parent = headerBox
+
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, -16, 0, 38); title.Position = UDim2.new(0, 8, 0, 4); title.BackgroundTransparency = 1
+		title.Font = Enum.Font.FredokaOne; title.Text = b.Title; title.TextColor3 = Color3.new(1, 1, 1); title.TextStrokeTransparency = 0.3; title.TextSize = 34; title.Parent = headerBox
+
+		local subLbl = Instance.new("TextLabel")
+		subLbl.Size = UDim2.new(1, -16, 0, 20); subLbl.Position = UDim2.new(0, 8, 0, 42); subLbl.BackgroundTransparency = 1
+		subLbl.Font = Enum.Font.GothamBold; subLbl.Text = b.Sub; subLbl.TextColor3 = Color3.fromRGB(240, 248, 255); subLbl.TextTransparency = 0.15; subLbl.TextSize = 14; subLbl.Parent = headerBox
+
+		local colHeader = Instance.new("TextLabel")
+		colHeader.Size = UDim2.new(1, -28, 0, 22); colHeader.Position = UDim2.new(0, 14, 0, 82); colHeader.BackgroundTransparency = 1
+		colHeader.Font = Enum.Font.GothamBold; colHeader.Text = "RANK          PLAYER                                     SCORE"
+		colHeader.TextColor3 = Color3.fromRGB(148, 166, 194); colHeader.TextSize = 14; colHeader.TextXAlignment = Enum.TextXAlignment.Left; colHeader.Parent = bgFrame
+
+		local lf = Instance.new("ScrollingFrame")
+		lf.Name = "ListFrame"
+		lf.Size = UDim2.new(1, -20, 1, -114)
+		lf.Position = UDim2.new(0, 10, 0, 106)
+		lf.BackgroundTransparency = 1
+		lf.BorderSizePixel = 0
+		lf.ScrollBarThickness = 4
+		lf.Parent = sg
+		local lay = Instance.new("UIListLayout"); lay.Padding = UDim.new(0, 7); lay.HorizontalAlignment = Enum.HorizontalAlignment.Center; lay.Parent = lf
 	end
 
 	-- 5. 8 Organically Scattered Player Plots (synced 1:1 with PlotService.Plots!)
