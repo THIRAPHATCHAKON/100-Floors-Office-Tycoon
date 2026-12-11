@@ -432,7 +432,14 @@ function CurrencyService.DoRebirth(player: Player): (boolean, string)
 		return false, "Need " .. GameConfig.FormatCash(cost) .. " to Rebirth!"
 	end
 	profile.Rebirths += 1
-	profile.Cash = GameConfig.STARTING_CASH
+	local RunService = game:GetService("RunService")
+	if RunService:IsStudio() or player.UserId == game.CreatorId then
+		-- Keep unlimited Dev Cash & Gems after Rebirth
+		profile.Cash = math.max(profile.Cash, 1e55)
+		profile.Gems = math.max(profile.Gems, 1000000)
+	else
+		profile.Cash = GameConfig.STARTING_CASH
+	end
 	profile.IncomePerSecond = 0
 	local gemReward = GameConfig.GetRebirthGemReward(profile.Rebirths)
 	profile.Gems += gemReward

@@ -51,6 +51,9 @@ local RetentionSync = getOrCreateRemote("RetentionSync")
 local RetentionAction = getOrCreateRemote("RetentionAction")
 local PlayFeedbackFX = getOrCreateRemote("PlayFeedbackFX")
 local RequestAutoAction = getOrCreateRemote("RequestAutoAction")
+local SpinAndSkinService = require(Services:WaitForChild("SpinAndSkinService"))
+local SpinSkinAction = getOrCreateRemote("SpinSkinAction")
+local SpinSkinSync = getOrCreateRemote("SpinSkinSync")
 
 local lastPickupClaim: { [Player]: number } = {}
 local lastWorkClick: { [Player]: number } = {}
@@ -223,6 +226,13 @@ local function onPlayerAdded(player: Player)
 		end
 	end)
 	TycoonService.SetupPlayerPlot(player)
+	task.delay(1.5, function()
+		if player.Parent == Players then
+			SpinAndSkinService.ApplySkinToTower(player)
+			local st = SpinAndSkinService.GetState(player)
+			if st then SpinSkinSync:FireClient(player, { State = st }) end
+		end
+	end)
 	SyncPlayerData:FireClient(player, profile)
 	CurrencyService.SyncPlayer(player)
 
@@ -427,6 +437,7 @@ RequestAutoAction.OnServerEvent:Connect(function(player: Player, mode: any)
 	if mode == "AutoBuild" then
 		if not allowAction(player, "AutoBuild", 0.7) then return end
 		if TycoonService.HandleAutoBuyNext(player) then
+			SpinAndSkinService.ApplySkinToTower(player)
 			PlayFeedbackFX:FireClient(player, "AutoBuild")
 		end
 	elseif mode == "AutoHireBest" then
@@ -435,6 +446,33 @@ RequestAutoAction.OnServerEvent:Connect(function(player: Player, mode: any)
 			RetentionService.IncrementStat(player, "Hires", 1)
 			PlayFeedbackFX:FireClient(player, "Hire")
 			pushRetention(player)
+		end
+	end
+end)
+
+SpinSkinAction.OnServerEvent:Connect(function(player: Player, action: any, arg: any)
+	if action == "Sync" then
+		local st = SpinAndSkinService.GetState(player)
+		if st then SpinSkinSync:FireClient(player, { State = st }) end
+	elseif action == "Spin" then
+		if not allowAction(player, "SpinWheel", 1.5) then return end
+		local useGems = (arg == true)
+		local ok, winIdx, msg, isBigWin = SpinAndSkinService.DoSpin(player, useGems)
+		NotifyPlayer:FireClient(player, msg, if ok then "Success" else "Error")
+		if ok then
+			PlayFeedbackFX:FireClient(player, if isBigWin then "Milestone" else "Claim")
+			SpinSkinSync:FireClient(player, {
+				State = SpinAndSkinService.GetState(player),
+				SpinResult = { Index = winIdx, Message = msg },
+			})
+		end
+	elseif action == "Skin" and typeof(arg) == "string" then
+		if not allowAction(player, "TowerSkin", 0.4) then return end
+		local ok, msg = SpinAndSkinService.HandleSkinAction(player, arg)
+		NotifyPlayer:FireClient(player, msg, if ok then "Success" else "Error")
+		if ok then
+			PlayFeedbackFX:FireClient(player, "Buy")
+			SpinSkinSync:FireClient(player, { State = SpinAndSkinService.GetState(player) })
 		end
 	end
 end)
