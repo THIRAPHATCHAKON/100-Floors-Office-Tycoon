@@ -24,7 +24,7 @@ local dock = Instance.new("Frame")
 dock.Name = "AutoAssistDock"
 dock.AnchorPoint = Vector2.new(1, 1)
 dock.Position = UDim2.new(1, -16, 1, -18)
-dock.Size = UDim2.fromOffset(172, 86)
+dock.Size = UDim2.fromOffset(172, 42)
 dock.BackgroundTransparency = 1
 dock.ZIndex = 12
 dock.Parent = hud
@@ -93,26 +93,19 @@ local function makeToggle(name: string, label: string, onColor: Color3, onToggle
 	return btn
 end
 
-local autoBuildOn = false
-local autoHireOn = false
+local autoAssistOn = false
 
-makeToggle("AutoBuildBtn", "AUTO BUILD", Color3.fromRGB(46, 196, 108), function(on)
-	autoBuildOn = on
+makeToggle("AutoAssistBtn", "AUTO ASSIST", Color3.fromRGB(46, 196, 108), function(on)
+	autoAssistOn = on
 	if on then
 		task.spawn(function()
-			while autoBuildOn do
+			while autoAssistOn do
 				RequestAutoAction:FireServer("AutoBuild")
 				task.wait(1.1)
 			end
 		end)
-	end
-end)
-
-makeToggle("AutoHireBtn", "AUTO HIRE", Color3.fromRGB(52, 152, 240), function(on)
-	autoHireOn = on
-	if on then
 		task.spawn(function()
-			while autoHireOn do
+			while autoAssistOn do
 				RequestAutoAction:FireServer("AutoHireBest")
 				task.wait(1.6)
 			end

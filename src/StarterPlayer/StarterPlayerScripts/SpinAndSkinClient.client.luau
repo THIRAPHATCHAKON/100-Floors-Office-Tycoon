@@ -54,7 +54,7 @@ end
 local dock = Instance.new("Frame")
 dock.Name = "SpinSkinDock"
 dock.AnchorPoint = Vector2.new(1, 1)
-dock.Position = UDim2.new(1, -16, 1, -112)
+dock.Position = UDim2.new(1, -16, 1, -66)
 dock.Size = UDim2.fromOffset(172, 86)
 dock.BackgroundTransparency = 1
 dock.ZIndex = 12
