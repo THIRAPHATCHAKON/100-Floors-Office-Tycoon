@@ -496,20 +496,21 @@ local function buildCityShop(parent: Instance)
 			local anim = hum:FindFirstChildOfClass("Animator"); if anim then anim:Destroy() end
 		end
 		local npcCF = cf * CFrame.new(4, 4.1, -13.6) * CFrame.Angles(0, math.pi, 0)
-		if hrp then npc.PrimaryPart = hrp; hrp.CFrame = npcCF else npc:PivotTo(npcCF) end
+		if hrp then npc.PrimaryPart = hrp end
+		npc:PivotTo(npcCF)
 		npc.Parent = shopModel
 		local head = npc:FindFirstChild("Head")
 		if head then
-			local bb = Instance.new("BillboardGui"); bb.Size = UDim2.new(0, 210, 0, 48); bb.StudsOffset = Vector3.new(0, 2.3, 0); bb.MaxDistance = 75; bb.Parent = head
-			local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.fromScale(1, 1); nLbl.BackgroundColor3 = Color3.fromRGB(36, 178, 234); nLbl.Font = Enum.Font.FredokaOne; nLbl.Text = "Shopkeeper\nGem Buff Potions!"; nLbl.TextColor3 = Color3.fromRGB(255, 255, 255); nLbl.TextStrokeColor3 = Color3.fromRGB(22, 34, 52); nLbl.TextStrokeTransparency = 0; nLbl.TextScaled = true; nLbl.Parent = bb
+			local bb = Instance.new("BillboardGui"); bb.Size = UDim2.new(0, 170, 0, 44); bb.StudsOffset = Vector3.new(0, 2.3, 0); bb.MaxDistance = 75; bb.Parent = head
+			local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.fromScale(1, 1); nLbl.BackgroundColor3 = Color3.fromRGB(36, 178, 234); nLbl.Font = Enum.Font.FredokaOne; nLbl.Text = "Jame\nGem Buff Potions!"; nLbl.TextColor3 = Color3.fromRGB(255, 255, 255); nLbl.TextStrokeColor3 = Color3.fromRGB(22, 34, 52); nLbl.TextStrokeTransparency = 0; nLbl.TextScaled = true; nLbl.Parent = bb
 			local nc = Instance.new("UICorner"); nc.CornerRadius = UDim.new(0, 10); nc.Parent = nLbl
 		end
 	end
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "OpenCityShopPrompt"
-	prompt.ActionText = "Buy Buff Potions"
-	prompt.ObjectText = "Potion Mart Shopkeeper"
+	prompt.ActionText = "Talk to Jame"
+	prompt.ObjectText = "Jame - Potion Mart"
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 16
 	prompt.Parent = counter

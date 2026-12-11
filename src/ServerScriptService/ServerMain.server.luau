@@ -122,7 +122,8 @@ task.spawn(function()
 	local npcPos = if counter then (counter.CFrame * CFrame.new(0, 1.3, -3.4)).Position else Vector3.new(-396, 4.1, -89.4)
 	local lookPos = if counter then (counter.CFrame * CFrame.new(0, 1.3, 6.0)).Position else Vector3.new(-396, 4.1, -80.0)
 	local npcCF = CFrame.lookAt(npcPos, lookPos)
-	if hrp then npc.PrimaryPart = hrp; hrp.CFrame = npcCF else npc:PivotTo(npcCF) end
+	if hrp then npc.PrimaryPart = hrp end
+	npc:PivotTo(npcCF)
 	npc.Parent = shop
 	local headObj = npc:FindFirstChild("Head")
 	if headObj then
@@ -136,11 +137,11 @@ task.spawn(function()
 	local head = npc:FindFirstChild("Head")
 	if head then
 		local bb = Instance.new("BillboardGui"); bb.Size = UDim2.new(0, 150, 0, 34); bb.StudsOffset = Vector3.new(0, 2.3, 0); bb.MaxDistance = 65; bb.Parent = head
-		local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.fromScale(1, 1); nLbl.BackgroundColor3 = Color3.fromRGB(36, 178, 234); nLbl.Font = Enum.Font.FredokaOne; nLbl.Text = "NPC"; nLbl.TextColor3 = Color3.fromRGB(255, 255, 255); nLbl.TextStrokeColor3 = Color3.fromRGB(22, 34, 52); nLbl.TextStrokeTransparency = 0; nLbl.TextSize = 18; nLbl.Parent = bb
+		local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.fromScale(1, 1); nLbl.BackgroundColor3 = Color3.fromRGB(36, 178, 234); nLbl.Font = Enum.Font.FredokaOne; nLbl.Text = "Jame"; nLbl.TextColor3 = Color3.fromRGB(255, 255, 255); nLbl.TextStrokeColor3 = Color3.fromRGB(22, 34, 52); nLbl.TextStrokeTransparency = 0; nLbl.TextSize = 18; nLbl.Parent = bb
 		local nc = Instance.new("UICorner"); nc.CornerRadius = UDim.new(0, 10); nc.Parent = nLbl
-		-- Randomly pop short friendly NPC lines occasionally, then return to clean "NPC"
+		-- Randomly pop short friendly NPC lines occasionally, then return to clean "Jame"
 		task.spawn(function()
-			local lines = { "NPC", "Welcome!", "Need Buffs?", "NPC", "Best Potions!", "NPC" }
+			local lines = { "Jame", "Welcome!", "Need Buffs?", "Jame", "Best Potions!", "Jame" }
 			while npc.Parent and nLbl.Parent do
 				task.wait(math.random(5, 9))
 				nLbl.Text = lines[math.random(1, #lines)]
